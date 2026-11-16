@@ -4,6 +4,7 @@ import SwiftUI
 struct ContentView: View {
     @StateObject private var model: RecorderViewModel
     @State private var isPresetManagerPresented = false
+    @State private var isInfoPresented = false
     private let settingActionWidth: CGFloat = 88
     private let refreshActionWidth: CGFloat = 26
     private let recordButtonWidth: CGFloat = 300
@@ -38,12 +39,6 @@ struct ContentView: View {
                 outputCard(url)
                     .padding(.top, 14)
             }
-
-            separator
-                .padding(.top, 16)
-
-            footer
-                .padding(.top, 14)
         }
         .padding(24)
         .frame(width: 620)
@@ -73,9 +68,37 @@ struct ContentView: View {
 
             Spacer()
 
-            statusPill
+            HStack(spacing: 10) {
+                statusPill
+                infoButton
+            }
         }
         .padding(.bottom, 14)
+    }
+
+    /// Ouvre le rappel des promesses audio et du fonctionnement de la sortie
+    /// API, sans alourdir la fenêtre d'un pied permanent.
+    private var infoButton: some View {
+        Button {
+            isInfoPresented.toggle()
+        } label: {
+            Image(systemName: "info.circle")
+                .font(.system(size: 14, weight: .medium))
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondary)
+        .help(NSLocalizedString(
+            "About audio, permissions and API output",
+            comment: "Information button tooltip"
+        ))
+        .accessibilityLabel(Text(NSLocalizedString(
+            "Information",
+            comment: "Information button accessibility label"
+        )))
+        .accessibilityIdentifier("infoButton")
+        .popover(isPresented: $isInfoPresented, arrowEdge: .bottom) {
+            InfoPopoverView()
+        }
     }
 
     private var statusPill: some View {
@@ -447,28 +470,6 @@ struct ContentView: View {
                 }
                 .controlSize(.small)
             }
-        }
-    }
-
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Label(
-                NSLocalizedString(
-                    "Audio only · no images · no automatic start.",
-                    comment: "Audio-only footer"
-                ),
-                systemImage: "speaker.wave.2"
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
-
-            Text(NSLocalizedString(
-                "Microphone access is requested only when a microphone is selected, and only after you click Record. macOS may also ask for permission to record system audio. No images are captured, sound stays audible, and no capture starts before your click.",
-                comment: "Audio-only authorization note"
-            ))
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

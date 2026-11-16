@@ -166,3 +166,13 @@
 "The server answered with an unexpected status (%ld)." = "Le serveur a répondu avec un statut inattendu (%ld).";
 "The upload could not be completed." = "L'envoi n'a pas pu aboutir.";
 "The reception URL could not be saved in the Keychain." = "L'URL de réception n'a pas pu être enregistrée dans le Trousseau.";
+
+/* Panneau d'information */
+"Information" = "Informations";
+"About audio, permissions and API output" = "À propos de l'audio, des autorisations et de la sortie API";
+"Audio" = "Audio";
+"Paste the reception address given by the service into the “API output” field. Leave it empty to disable sending." = "Collez dans le champ « Sortie API » l'adresse de réception fournie par le service. Laissez-le vide pour désactiver l'envoi.";
+"When you stop recording, the finished MP3 is sent to that address with a PUT request: the raw MP3 is the body, and the title, file name and duration travel in the X-Naada headers. A progress bar follows the upload." = "À l'arrêt de l'enregistrement, le MP3 finalisé est envoyé à cette adresse par une requête PUT : le MP3 brut forme le corps, et le titre, le nom du fichier et la durée voyagent dans les en-têtes X-Naada. Une barre de progression suit l'envoi.";
+"If sending fails, the local file is kept and you can retry it from its card." = "Si l'envoi échoue, le fichier local est conservé et vous pouvez réessayer depuis sa carte.";
+"The address may contain a secret: it is kept in the macOS Keychain, never in preferences, a preset or a log. It must start with https." = "L'adresse peut contenir un secret : elle est conservée dans le Trousseau macOS, jamais dans les préférences, un preset ou un journal. Elle doit commencer par https.";
+"201 means sent. 404 is an unknown or revoked link, 413 a file over 100 MB, 415 a refused format; any other answer keeps the file and offers a retry." = "201 signifie envoyé. 404 est un lien inconnu ou révoqué, 413 un fichier de plus de 100 Mo, 415 un format refusé ; toute autre réponse conserve le fichier et propose de réessayer.";
