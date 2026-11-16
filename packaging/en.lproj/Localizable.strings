@@ -46,6 +46,18 @@
 "Hide this message" = "Hide this message";
 "Last recorded file" = "Last recorded file";
 "Show in Finder" = "Show in Finder";
+"Save a copy…" = "Save a copy…";
+"Save a copy" = "Save a copy";
+"Saved" = "Saved";
+"Not saved yet — use Save a copy…" = "Not saved yet — use Save a copy…";
+"The previous recording has not been saved or sent." = "The previous recording has not been saved or sent.";
+"It is kept in: %@" = "It is kept in: %@";
+"Start anyway" = "Start anyway";
+"Save a copy of the last recording wherever you want. The original stays where it is." = "Save a copy of the last recording wherever you want. The original stays where it is.";
+"The original recording stays where it is." = "The original recording stays where it is.";
+"The recorded file is no longer available." = "The recorded file is no longer available.";
+"The destination is a folder, not a file." = "The destination is a folder, not a file.";
+"The copy could not be saved: %@" = "The copy could not be saved: %@";
 "Application audio only · no microphone · no images · sound stays audible." = "Application audio only · no microphone · no images · sound stays audible.";
 "macOS may ask for permission to record system audio on first launch. No images are captured, sound stays audible, and no capture starts before your click." = "macOS may ask for permission to record system audio on first launch. No images are captured, sound stays audible, and no capture starts before your click.";
 "The file will be finalized when you stop." = "The file will be finalized when you stop.";
@@ -54,7 +66,6 @@
 "Recording %@" = "Recording %@";
 "No source selected" = "No source selected";
 "%@ is not open. Open it to record." = "%@ is not open. Open it to record.";
-"Choose an output folder for %@." = "Choose an output folder for %@.";
 "Ready to record audio from %@." = "Ready to record audio from %@.";
 "Choose a source application." = "Choose a source application.";
 "No folder chosen" = "No folder chosen";
@@ -132,8 +143,6 @@
 "%@ (unavailable)" = "%@ (unavailable)";
 "Choose an application, a microphone, or both." = "Choose an application, a microphone, or both.";
 "The selected microphone “%@” is not available. Choose another microphone." = "The selected microphone “%@” is not available. Choose another microphone.";
-"Choose an output folder for %@ and the microphone “%@”." = "Choose an output folder for %@ and the microphone “%@”.";
-"Choose an output folder for the microphone “%@”." = "Choose an output folder for the microphone “%@”.";
 "Ready to record audio from %@ and the microphone “%@”." = "Ready to record audio from %@ and the microphone “%@”.";
 "Ready to record audio from the microphone “%@”." = "Ready to record audio from the microphone “%@”.";
 "Recording %@ and the microphone “%@”" = "Recording %@ and the microphone “%@”";
@@ -178,7 +187,6 @@
 "If sending fails, the local file is kept and you can retry it from its card." = "If sending fails, the local file is kept and you can retry it from its card.";
 "The address may contain a secret: it is kept in the macOS Keychain, never in preferences, a preset or a log. It must start with https." = "The address may contain a secret: it is kept in the macOS Keychain, never in preferences, a preset or a log. It must start with https.";
 "201 means sent. 404 is an unknown or revoked link, 413 a file over 100 MB, 415 a refused format; any other answer keeps the file and offers a retry." = "201 means sent. 404 is an unknown or revoked link, 413 a file over 100 MB, 415 a refused format; any other answer keeps the file and offers a retry.";
-"Choose an output folder or enter an API output." = "Choose an output folder or enter an API output.";
 "The recording was kept in the app's temporary folder: %@" = "The recording was kept in the app's temporary folder: %@";
 "The app's temporary output folder could not be created: %@" = "The app's temporary output folder could not be created: %@";
-"Without an output folder, the recording is written to a temporary file that is deleted once the upload succeeds, and kept if it fails." = "Without an output folder, the recording is written to a temporary file that is deleted once the upload succeeds, and kept if it fails.";
+"Without an output folder, the recording is written to a temporary file. If it was sent or copied, it is removed only when the next recording starts; otherwise it is kept. Save a copy… always lets you put it where you want. Before the next recording, an alert offers to save a copy, start anyway or cancel when the file was neither sent nor copied." = "Without an output folder, the recording is written to a temporary file. If it was sent or copied, it is removed only when the next recording starts; otherwise it is kept. Save a copy… always lets you put it where you want. Before the next recording, an alert offers to save a copy, start anyway or cancel when the file was neither sent nor copied.";

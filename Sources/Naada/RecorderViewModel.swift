@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import NaadaCore
+import UniformTypeIdentifiers
 
 @MainActor
 final class RecorderViewModel: ObservableObject {
@@ -64,9 +65,17 @@ final class RecorderViewModel: ObservableObject {
     @Published private(set) var now = Date()
     @Published private(set) var lastOutputURL: URL?
     /// Vrai quand le dernier fichier a été écrit dans le dossier de travail
-    /// temporaire, faute de dossier choisi. Seul ce fichier peut être supprimé
-    /// après un envoi réussi ; jamais un fichier du dossier de l'utilisateur.
+    /// temporaire, faute de dossier choisi. Seul ce fichier peut être supprimé,
+    /// et seulement au démarrage de l'enregistrement suivant ; jamais un
+    /// fichier du dossier de l'utilisateur.
     @Published private(set) var lastOutputWasTemporary = false
+    /// Vrai quand le dernier fichier existe déjà ailleurs : envoi réussi ou
+    /// copie enregistrée par l'utilisateur. Sans cette preuve, le fichier du
+    /// dossier de travail est toujours conservé.
+    @Published private(set) var lastOutputExistsElsewhere = false
+    /// Dernière copie enregistrée par l'utilisateur. La carte la nomme et son
+    /// bouton Finder la vise.
+    @Published private(set) var savedCopyURL: URL?
     @Published private(set) var audioLevel: Float = 0
     @Published private(set) var presets: [RecordingPreset] = []
     @Published var errorMessage: String?
@@ -169,13 +178,11 @@ final class RecorderViewModel: ObservableObject {
         )
     }
 
-    /// Décision unique de démarrage : aucune source, source manquante ou
-    /// destination absente (ni dossier ni URL API valide) bloquent le bouton
-    /// et sont nommés à l'écran.
+    /// Décision unique de démarrage : aucune source ou source manquante
+    /// bloquent le bouton et sont nommées à l'écran. Aucune destination n'est
+    /// exigée : sans dossier, l'enregistrement reste récupérable.
     var startDecision: CaptureStartDecision {
         captureSelection.startDecision(
-            outputFolderPath: outputFolder?.path,
-            apiOutputURLText: apiOutputURLText,
             isApplicationAvailable: { source in
                 self.applications.contains { application in
                     application.rememberedSource == source && application.isRunning
@@ -238,11 +245,18 @@ final class RecorderViewModel: ObservableObject {
         session.state.isRecording
     }
 
-    /// La carte de sortie reste visible après un envoi réussi même quand le
-    /// fichier temporaire a été supprimé : elle montre alors « Sent », sans
-    /// chemin disparu ni bouton Finder.
+    /// La carte suit le dernier fichier finalisé. Un envoi réussi ne le retire
+    /// plus : « Enregistrer sous… » et « Afficher dans le Finder » restent
+    /// disponibles après l'envoi.
     var showsOutputCard: Bool {
-        lastOutputURL != nil || uploadState == .succeeded
+        lastOutputURL != nil
+    }
+
+    /// Vrai quand le dernier fichier n'existe nulle part ailleurs que dans le
+    /// dossier de travail : la carte le dit et met « Enregistrer sous… » en
+    /// avant, sans jamais bloquer l'enregistrement suivant.
+    var showsSaveCopyNotice: Bool {
+        lastOutputURL != nil && lastOutputWasTemporary && !lastOutputExistsElsewhere
     }
 
     var isBusy: Bool {
@@ -419,6 +433,12 @@ final class RecorderViewModel: ObservableObject {
             return
         }
 
+        // Avant d'oublier la capture précédente, demander quoi faire d'un
+        // fichier du dossier de travail qui n'existe nulle part ailleurs.
+        guard confirmUnsavedTemporaryOutputBeforeStart() else {
+            return
+        }
+
         let folder: URL
         let usesTemporaryFolder: Bool
         if let outputFolder {
@@ -440,6 +460,20 @@ final class RecorderViewModel: ObservableObject {
             usesTemporaryFolder = true
         }
 
+        // Le fichier de la capture précédente n'est retiré qu'ici, au démarrage
+        // de la suivante : jamais pendant que la carte l'affiche, et seulement
+        // s'il existe déjà ailleurs (envoi réussi ou copie enregistrée). Un
+        // fichier jamais envoyé ni copié reste sur disque.
+        if lastOutputWasTemporary,
+           let previousOutput = lastOutputURL,
+           let workspace = lastTemporaryOutputFolder {
+            _ = RemoteUploadWorkspace.removeWhenRedundant(
+                previousOutput,
+                in: workspace,
+                existsElsewhere: lastOutputExistsElsewhere
+            )
+        }
+
         let application = selectedLiveApplication
         let microphone = selectedMicrophone
 
@@ -447,6 +481,8 @@ final class RecorderViewModel: ObservableObject {
         lastOutputURL = nil
         lastOutputWasTemporary = usesTemporaryFolder
         lastTemporaryOutputFolder = usesTemporaryFolder ? folder : nil
+        lastOutputExistsElsewhere = false
+        savedCopyURL = nil
         lastRecordingDuration = nil
         uploadTask?.cancel()
         uploadTask = nil
@@ -574,6 +610,58 @@ final class RecorderViewModel: ObservableObject {
         }
     }
 
+    /// Garde-fou du démarrage : alerte native avant d'oublier un fichier du
+    /// dossier de travail jamais envoyé ni copié. Retourne vrai si le démarrage
+    /// peut continuer.
+    private func confirmUnsavedTemporaryOutputBeforeStart() -> Bool {
+        guard RecordingStartGuard.needsUnsavedConfirmation(
+            outputURL: lastOutputURL,
+            workspace: lastTemporaryOutputFolder,
+            existsElsewhere: lastOutputExistsElsewhere
+        ), let workspace = lastTemporaryOutputFolder
+        else {
+            return true
+        }
+
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = NSLocalizedString(
+            "The previous recording has not been saved or sent.",
+            comment: "Start guard alert title"
+        )
+        alert.informativeText = String(
+            format: NSLocalizedString(
+                "It is kept in: %@",
+                comment: "Start guard alert workspace folder"
+            ),
+            workspace.path
+        )
+        alert.addButton(withTitle: NSLocalizedString(
+            "Save a copy…",
+            comment: "Start guard alert save button"
+        ))
+        alert.addButton(withTitle: NSLocalizedString(
+            "Start anyway",
+            comment: "Start guard alert continue button"
+        ))
+        alert.addButton(withTitle: NSLocalizedString(
+            "Cancel",
+            comment: "Start guard alert cancel button"
+        ))
+
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            // Un panneau annulé ou une copie échouée ne lance pas la capture :
+            // seul un enregistrement réussi par l'utilisateur le permet.
+            return saveCopy()
+        case .alertSecondButtonReturn:
+            // Le fichier reste sur disque et rien n'est supprimé.
+            return true
+        default:
+            return false
+        }
+    }
+
     func stopRecording() {
         guard session.state.isRecording, let engine else { return }
 
@@ -632,6 +720,73 @@ final class RecorderViewModel: ObservableObject {
     func revealLastOutput() {
         guard let lastOutputURL else { return }
         NSWorkspace.shared.activateFileViewerSelecting([lastOutputURL])
+    }
+
+    /// Montre la copie enregistrée par l'utilisateur, jamais l'original.
+    func revealSavedCopy() {
+        guard let savedCopyURL else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([savedCopyURL])
+    }
+
+    // MARK: - Copie de secours
+
+    /// Propose d'enregistrer une copie du dernier fichier, quel que soit l'état
+    /// de l'envoi. Le panneau natif gère seul la confirmation d'écrasement ; la
+    /// copie passe ensuite par `RecordingCopy`, qui ne touche jamais à
+    /// l'original et n'écrase une destination qu'après réussite complète.
+    /// Retourne vrai seulement quand une copie a réellement été écrite.
+    @discardableResult
+    func saveCopy() -> Bool {
+        guard let source = lastOutputURL else { return false }
+
+        let panel = NSSavePanel()
+        panel.title = NSLocalizedString(
+            "Save a copy",
+            comment: "Save copy panel title"
+        )
+        panel.message = NSLocalizedString(
+            "The original recording stays where it is.",
+            comment: "Save copy panel message"
+        )
+        panel.prompt = NSLocalizedString(
+            "Save",
+            comment: "Save copy panel confirm button"
+        )
+        panel.nameFieldStringValue = source.lastPathComponent
+        panel.allowedContentTypes = [.mp3]
+        panel.canCreateDirectories = true
+        panel.directoryURL = RecordingCopy.preferredSaveDirectory(
+            chosenFolder: outputFolder,
+            musicDirectory: FileManager.default.urls(
+                for: .musicDirectory,
+                in: .userDomainMask
+            ).first,
+            downloadsDirectory: FileManager.default.urls(
+                for: .downloadsDirectory,
+                in: .userDomainMask
+            ).first
+        )
+
+        guard panel.runModal() == .OK, let destination = panel.url else {
+            return false
+        }
+
+        do {
+            let copy = try RecordingCopy.copy(source, to: destination)
+            savedCopyURL = copy
+            // Copier sur le fichier d'origine ne le rend pas redondant : il
+            // reste l'unique exemplaire et n'est donc jamais supprimé.
+            if copy.standardizedFileURL != source.standardizedFileURL {
+                lastOutputExistsElsewhere = true
+            }
+            errorMessage = nil
+            return true
+        } catch {
+            let message = (error as? RecordingCopyError)?.message
+                ?? error.localizedDescription
+            errorMessage = message
+            return false
+        }
     }
 
     // MARK: - Sortie API
@@ -696,7 +851,9 @@ final class RecorderViewModel: ObservableObject {
                 self.uploadToken = nil
                 self.uploadTask = nil
                 self.uploadState = .succeeded
-                self.removeTemporaryOutputAfterSuccess()
+                // Le fichier local n'est plus retiré ici : il existe ailleurs,
+                // mais la carte et « Enregistrer sous… » restent utilisables.
+                self.lastOutputExistsElsewhere = true
             } catch is CancellationError {
                 // Envoi annulé volontairement : aucun échec à afficher.
             } catch let error as RemoteUploadError {
@@ -760,25 +917,6 @@ final class RecorderViewModel: ObservableObject {
             withIntermediateDirectories: true
         )
         return folder
-    }
-
-    /// Après un envoi réussi, supprime le seul fichier écrit par Naada dans
-    /// son dossier de travail. Le chemin est vérifié : un fichier du dossier
-    /// choisi par l'utilisateur n'est jamais retiré.
-    private func removeTemporaryOutputAfterSuccess() {
-        guard lastOutputWasTemporary,
-              let url = lastOutputURL,
-              let folder = lastTemporaryOutputFolder,
-              RemoteUploadWorkspace.removeFile(url, in: folder)
-        else {
-            // Le fichier reste alors récupérable, et le bouton Finder reste
-            // disponible : un échec de suppression ne doit jamais perdre du son.
-            return
-        }
-
-        lastOutputURL = nil
-        lastOutputWasTemporary = false
-        lastTemporaryOutputFolder = nil
     }
 
     private func observeWorkspace() {

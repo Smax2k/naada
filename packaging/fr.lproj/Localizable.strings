@@ -46,6 +46,18 @@
 "Hide this message" = "Masquer ce message";
 "Last recorded file" = "Dernier fichier enregistré";
 "Show in Finder" = "Afficher dans le Finder";
+"Save a copy…" = "Enregistrer sous…";
+"Save a copy" = "Enregistrer une copie";
+"Saved" = "Enregistré";
+"Not saved yet — use Save a copy…" = "Pas encore enregistré — utilisez Enregistrer sous…";
+"The previous recording has not been saved or sent." = "L'enregistrement précédent n'a ni été enregistré ni envoyé.";
+"It is kept in: %@" = "Il est conservé dans : %@";
+"Start anyway" = "Démarrer quand même";
+"Save a copy of the last recording wherever you want. The original stays where it is." = "Enregistrez une copie du dernier enregistrement où vous voulez. L'original reste à sa place.";
+"The original recording stays where it is." = "L'enregistrement d'origine reste à sa place.";
+"The recorded file is no longer available." = "Le fichier enregistré n'est plus disponible.";
+"The destination is a folder, not a file." = "La destination est un dossier, pas un fichier.";
+"The copy could not be saved: %@" = "La copie n'a pas pu être enregistrée : %@";
 "Application audio only · no microphone · no images · sound stays audible." = "Capture audio de l'application uniquement · aucun micro · aucune image · le son reste audible.";
 "macOS may ask for permission to record system audio on first launch. No images are captured, sound stays audible, and no capture starts before your click." = "macOS peut demander l'autorisation d'enregistrer l'audio du système au premier démarrage. Aucune image n'est capturée, le son reste audible et aucune capture ne démarre avant votre clic.";
 "The file will be finalized when you stop." = "Le fichier sera finalisé à l'arrêt.";
@@ -54,7 +66,6 @@
 "Recording %@" = "Enregistrement de %@";
 "No source selected" = "Aucune source sélectionnée";
 "%@ is not open. Open it to record." = "%@ n'est pas ouverte. Ouvrez-la pour enregistrer.";
-"Choose an output folder for %@." = "Choisissez un dossier de sortie pour %@.";
 "Ready to record audio from %@." = "Prêt à enregistrer l'audio de %@.";
 "Choose a source application." = "Choisissez une application source.";
 "No folder chosen" = "Aucun dossier choisi";
@@ -132,8 +143,6 @@
 "%@ (unavailable)" = "%@ (indisponible)";
 "Choose an application, a microphone, or both." = "Choisissez une application, un microphone, ou les deux.";
 "The selected microphone “%@” is not available. Choose another microphone." = "Le microphone sélectionné « %@ » n'est pas disponible. Choisissez un autre microphone.";
-"Choose an output folder for %@ and the microphone “%@”." = "Choisissez un dossier de sortie pour %@ et le microphone « %@ ».";
-"Choose an output folder for the microphone “%@”." = "Choisissez un dossier de sortie pour le microphone « %@ ».";
 "Ready to record audio from %@ and the microphone “%@”." = "Prêt à enregistrer l'audio de %@ et du microphone « %@ ».";
 "Ready to record audio from the microphone “%@”." = "Prêt à enregistrer l'audio du microphone « %@ ».";
 "Recording %@ and the microphone “%@”" = "Enregistrement de %@ et du microphone « %@ »";
@@ -178,7 +187,6 @@
 "If sending fails, the local file is kept and you can retry it from its card." = "Si l'envoi échoue, le fichier local est conservé et vous pouvez réessayer depuis sa carte.";
 "The address may contain a secret: it is kept in the macOS Keychain, never in preferences, a preset or a log. It must start with https." = "L'adresse peut contenir un secret : elle est conservée dans le Trousseau macOS, jamais dans les préférences, un preset ou un journal. Elle doit commencer par https.";
 "201 means sent. 404 is an unknown or revoked link, 413 a file over 100 MB, 415 a refused format; any other answer keeps the file and offers a retry." = "201 signifie envoyé. 404 est un lien inconnu ou révoqué, 413 un fichier de plus de 100 Mo, 415 un format refusé ; toute autre réponse conserve le fichier et propose de réessayer.";
-"Choose an output folder or enter an API output." = "Choisissez un dossier de sortie ou saisissez une sortie API.";
 "The recording was kept in the app's temporary folder: %@" = "L'enregistrement a été conservé dans le dossier temporaire de l'application : %@";
 "The app's temporary output folder could not be created: %@" = "Le dossier de sortie temporaire de l'application n'a pas pu être créé : %@";
-"Without an output folder, the recording is written to a temporary file that is deleted once the upload succeeds, and kept if it fails." = "Sans dossier de sortie, l'enregistrement est écrit dans un fichier temporaire, supprimé une fois l'envoi réussi et conservé s'il échoue.";
+"Without an output folder, the recording is written to a temporary file. If it was sent or copied, it is removed only when the next recording starts; otherwise it is kept. Save a copy… always lets you put it where you want. Before the next recording, an alert offers to save a copy, start anyway or cancel when the file was neither sent nor copied." = "Sans dossier de sortie, l'enregistrement est écrit dans un fichier temporaire. S'il a été envoyé ou copié, il n'est supprimé qu'au démarrage de l'enregistrement suivant ; sinon, il est conservé. « Enregistrer sous… » permet toujours de le placer où vous voulez. Avant l'enregistrement suivant, une alerte propose d'enregistrer une copie, de démarrer quand même ou d'annuler lorsque le fichier n'a été ni envoyé ni copié.";

@@ -35,9 +35,9 @@ dialog appears before you click **Record**.
 The app declares a single entitlement, `com.apple.security.device.audio-input`,
 required for the microphone under the hardened runtime. It has no account and
 no telemetry; files are written to the folder you choose, or to a per-app
-temporary cache folder when you rely on the API output alone. The only network
-request is the optional API output you configure yourself, and it sends nothing
-but the finished MP3 to that one address.
+temporary cache folder when no folder is chosen. The only network request is the
+optional API output you configure yourself, and it sends nothing but the
+finished MP3 to that one address.
 
 ## Language
 
@@ -102,8 +102,8 @@ recorded in [`docs/NOTARISATION.md`](docs/NOTARISATION.md).
    remembered; **Clear** forgets it without deleting anything on disk.
 3. Adjust the **session title** (it defaults to the application name).
 4. Paste an **API output** URL if each finished MP3 should also be sent there
-   (`PUT`); leave the field empty to disable it. A folder, an API output, or
-   both are required to start.
+   (`PUT`); leave the field empty to disable it. No destination is required to
+   start: without a folder, the MP3 goes to the app's temporary cache folder.
 5. Click **Record**, then **Stop**.
 
 Presets keep a source, a title and a folder together for repeat sessions.
@@ -129,19 +129,25 @@ Name: `YYYY MM DD <session title>.mp3`
 - Audio is MPEG-1 Layer III, 48 kHz, stereo, 192 kbit/s, encoded by the Shine
   encoder compiled into the app.
 - No ID3 tag is written: the file name carries the date and the session title.
-- With no output folder but a valid API output, the MP3 is written to the
-  app's own folder under the user's `Caches` directory, then removed after a
-  successful send. A failed send keeps it there for **Retry** and **Show in
-  Finder**. Such leftovers are not cleaned automatically.
+- With no output folder, the MP3 is written to the app's own folder under the
+  user's `Caches` directory. Whatever the API output does, the card always
+  offers **Save a copy…**, which writes a copy wherever you want (MP3, native
+  overwrite confirmation) and never moves or deletes the original. A temporary
+  file is removed only when it already exists elsewhere (successful send or
+  saved copy) **and** the next recording starts; otherwise it is kept. If an
+  unsaved temporary file is still there, starting a new recording first asks:
+  **Save a copy…**, **Start anyway** (the file stays on disk) or **Cancel**.
+  Files in a folder you chose are never removed.
 
 ## API output
 
 Optional. Leave the field empty to disable it; with an address set, each
 finalized MP3 is also sent there. With an output folder chosen, the file always
-stays there and a failed upload never removes or moves it. Without a folder,
-the API output is a destination on its own: the MP3 is written to the app's
-temporary cache folder and removed after a successful send; a failed send keeps
-it there, and the error names that folder.
+stays there and no upload ever removes or moves it. Without a folder, the MP3 is
+written to the app's temporary cache folder: a failed send keeps it there, names
+that folder, and offers **Retry**; a successful send still leaves it in place so
+**Save a copy…** and **Show in Finder** keep working. It is removed only at the
+start of the next recording, once it exists elsewhere.
 
 - `PUT` the address you paste, with the MP3 bytes streamed from disk as the
   body, `Content-Type: audio/mpeg`, and `X-Naada-Title`, `X-Naada-Filename`

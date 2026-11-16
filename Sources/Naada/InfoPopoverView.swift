@@ -71,8 +71,8 @@ struct InfoPopoverView: View {
             .fixedSize(horizontal: false, vertical: true)
 
             Text(NSLocalizedString(
-                "Without an output folder, the recording is written to a temporary file that is deleted once the upload succeeds, and kept if it fails.",
-                comment: "Information panel API output without folder explanation"
+                "Without an output folder, the recording is written to a temporary file. If it was sent or copied, it is removed only when the next recording starts; otherwise it is kept. Save a copy… always lets you put it where you want. Before the next recording, an alert offers to save a copy, start anyway or cancel when the file was neither sent nor copied.",
+                comment: "Information panel temporary recording explanation"
             ))
             .font(.caption)
             .foregroundStyle(.secondary)

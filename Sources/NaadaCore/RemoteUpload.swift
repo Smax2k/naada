@@ -131,10 +131,11 @@ public enum RemoteUploadEndpoint {
     }
 }
 
-/// Dossier de travail temporaire utilisé quand aucune destination locale n'est
-/// choisie mais qu'une sortie API l'est : l'enregistrement y est écrit, puis
-/// supprimé après un envoi réussi. Un fichier hors de ce dossier n'est jamais
-/// supprimé par ce chemin.
+/// Dossier de travail temporaire utilisé quand aucun dossier de sortie n'est
+/// choisi : l'enregistrement y est écrit et reste récupérable. Un fichier n'y
+/// est supprimé que s'il existe déjà ailleurs (envoi réussi ou copie
+/// enregistrée) et seulement au démarrage de l'enregistrement suivant. Un
+/// fichier hors de ce dossier n'est jamais supprimé par ce chemin.
 public enum RemoteUploadWorkspace {
     /// Sous-dossier des caches de l'utilisateur, nommé d'après le bundle id.
     /// Vide en entrée, le nom de repli `Naada` évite un dossier de caches
@@ -175,6 +176,21 @@ public enum RemoteUploadWorkspace {
         } catch {
             return false
         }
+    }
+
+    /// Retire un fichier du dossier de travail seulement quand il existe déjà
+    /// ailleurs : envoi réussi ou copie enregistrée par l'utilisateur. Un
+    /// fichier jamais envoyé ni copié est conservé, et un chemin hors du
+    /// dossier de travail est toujours refusé.
+    @discardableResult
+    public static func removeWhenRedundant(
+        _ fileURL: URL?,
+        in folder: URL?,
+        existsElsewhere: Bool,
+        fileManager: FileManager = .default
+    ) -> Bool {
+        guard existsElsewhere, let fileURL, let folder else { return false }
+        return removeFile(fileURL, in: folder, fileManager: fileManager)
     }
 }
 
