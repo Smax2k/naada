@@ -65,7 +65,7 @@ public enum MicrophoneChoice: Hashable, Codable, Sendable {
 /// Un refus est toujours nommé : l'appelant peut l'expliquer sans replier
 /// silencieusement sur l'autre source.
 public enum CaptureStartDecision: Equatable, Sendable {
-    /// Les sources choisies sont disponibles et une destination de sortie est fixée.
+    /// Les sources choisies sont disponibles.
     case allowed
     /// Ni application ni microphone ne sont choisis.
     case noSourceSelected
@@ -73,8 +73,6 @@ public enum CaptureStartDecision: Equatable, Sendable {
     case applicationUnavailable(RememberedSource)
     /// Le microphone choisi n'est pas disponible.
     case microphoneUnavailable(MicrophoneChoice)
-    /// Ni dossier de sortie ni URL de sortie API valide ne sont fixés.
-    case destinationMissing
 }
 
 /// Sources d'une capture : une application, un microphone, ou les deux.
@@ -100,19 +98,16 @@ public struct CaptureSourceSelection: Equatable, Sendable {
 
     /// Décide si la capture peut démarrer.
     ///
-    /// La porte n'autorise que si au moins une source est choisie, si chaque
-    /// source choisie est disponible et si au moins une destination de sortie
-    /// est fixée : un dossier non vide, ou une URL API valide. Une source
-    /// indisponible bloque tout : jamais de repli sur l'autre.
+    /// La porte n'autorise que si au moins une source est choisie et si chaque
+    /// source choisie est disponible. Aucune destination n'est exigée : sans
+    /// dossier, l'enregistrement s'écrit dans le dossier de travail temporaire
+    /// et reste récupérable. Une source indisponible bloque tout : jamais de
+    /// repli sur l'autre.
     ///
     /// - Parameters:
-    ///   - outputFolderPath: dossier de sortie choisi ; vide ou absent = aucun.
-    ///   - apiOutputURLText: URL de réception API ; validée ici, sans réseau.
     ///   - isApplicationAvailable: disponibilité de l'application choisie.
     ///   - isMicrophoneAvailable: disponibilité du microphone choisi.
     public func startDecision(
-        outputFolderPath: String?,
-        apiOutputURLText: String? = nil,
         isApplicationAvailable: (RememberedSource) -> Bool,
         isMicrophoneAvailable: (MicrophoneChoice) -> Bool
     ) -> CaptureStartDecision {
@@ -128,24 +123,6 @@ public struct CaptureSourceSelection: Equatable, Sendable {
             return .microphoneUnavailable(microphone)
         }
 
-        let folder = outputFolderPath?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !folder.isEmpty || Self.hasValidAPIOutput(apiOutputURLText) else {
-            return .destinationMissing
-        }
-
         return .allowed
-    }
-
-    /// Vrai dès qu'une URL de réception passerait la validation d'envoi :
-    /// non vide, `https` avec un hôte (ou `http` local pour les tests).
-    /// Aucune connexion n'est ouverte ici.
-    public static func hasValidAPIOutput(_ raw: String?) -> Bool {
-        guard let raw,
-              !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        else {
-            return false
-        }
-        return (try? RemoteUploadEndpoint.validate(raw)) != nil
     }
 }

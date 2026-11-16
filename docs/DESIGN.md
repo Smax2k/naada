@@ -147,15 +147,33 @@ percent-encodé, NFC) et `X-Naada-Duration`. Seul `201` vaut succès ; `404`,
 `413`, `415` et tout autre statut deviennent des erreurs typées, avec réessai
 dans la carte du fichier.
 
-Un dossier de sortie ou une URL API valide suffit à démarrer : sans dossier,
-l'URL API est la destination. Le MP3 est alors écrit dans
-`Caches/<bundle id>`, créé à la demande avec `RecordingFile.create`, puis
-supprimé après un envoi réussi. La suppression vérifie que le chemin appartient
-bien à ce dossier de travail : un fichier du dossier choisi par l'utilisateur
-n'est jamais retiré. Un échec conserve le fichier temporaire, dont le dossier
-est nommé dans l'erreur, et « Réessayer » le renvoie ; ces fichiers orphelins ne
-sont pas nettoyés automatiquement. Pas de reprise d'envoi interrompu, pas de
-multipart.
+Aucune destination n'est obligatoire : une application ou un microphone suffit
+à démarrer. Sans dossier, le MP3 est écrit dans `Caches/<bundle id>`, créé à la
+demande avec `RecordingFile.create`, et reste récupérable.
+
+La carte du dernier fichier propose toujours « Enregistrer sous… » quand le
+fichier existe, quel que soit l'état de l'envoi. `NSSavePanel` (MP3, dossier de
+départ = dernier dossier choisi s'il existe, sinon Musique, sinon
+Téléchargements) gère seul la confirmation d'écrasement ; `RecordingCopy` écrit
+ensuite un temporaire voisin puis le renomme, ou remplace atomiquement la
+destination. Une copie qui échoue laisse donc l'original intact et toute
+destination existante inchangée. Une copie réussie, comme un envoi réussi,
+marque `lastOutputExistsElsewhere`.
+
+Un fichier du dossier de travail n'est supprimé que s'il existe déjà ailleurs
+(envoi réussi ou copie enregistrée) et seulement au démarrage de
+l'enregistrement suivant, via `RemoteUploadWorkspace.removeWhenRedundant`. La
+suppression vérifie que le chemin appartient bien à ce dossier de travail : un
+fichier du dossier choisi par l'utilisateur n'est jamais retiré. Un fichier
+jamais envoyé ni copié est conservé. Avant de démarrer, la logique pure
+`RecordingStartGuard.needsUnsavedConfirmation` vérifie qu'un tel fichier est
+encore présent ; le cas échéant, une `NSAlert` propose « Enregistrer sous… »
+(le démarrage n'a lieu que si la copie réussit), « Démarrer quand même » (le
+fichier reste sur disque, rien n'est supprimé) ou « Annuler ». Un fichier du
+dossier choisi ne déclenche jamais l'alerte. Un échec d'envoi nomme le dossier
+temporaire et « Réessayer » le renvoie. Pas de nettoyage automatique au
+démarrage de l'application ni à la fermeture, pas de reprise d'envoi interrompu,
+pas de multipart.
 
 ## Limites connues
 

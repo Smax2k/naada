@@ -424,7 +424,26 @@ struct ContentView: View {
                         model.revealLastOutput()
                     }
                     .controlSize(.small)
+                    saveCopyButton
                 }
+
+                if model.showsSaveCopyNotice {
+                    Label(
+                        NSLocalizedString(
+                            "Not saved yet — use Save a copy…",
+                            comment: "Output card notice without any other copy"
+                        ),
+                        systemImage: "exclamationmark.circle"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("outputNotSavedNotice")
+                }
+            }
+
+            if let savedCopy = model.savedCopyURL {
+                savedCopyRow(savedCopy)
             }
 
             uploadStatusRow
@@ -433,8 +452,66 @@ struct ContentView: View {
         .background(cardBackground)
     }
 
+    /// Copie de secours toujours proposée : elle reste disponible après un
+    /// envoi réussi, un échec ou aucun envoi, tant que le fichier existe.
+    @ViewBuilder
+    private var saveCopyButton: some View {
+        if model.showsSaveCopyNotice {
+            saveCopyAction
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+        } else {
+            saveCopyAction
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+        }
+    }
+
+    private var saveCopyAction: some View {
+        Button {
+            model.saveCopy()
+        } label: {
+            Label(
+                NSLocalizedString(
+                    "Save a copy…",
+                    comment: "Save a copy of the last recording button"
+                ),
+                systemImage: "square.and.arrow.down"
+            )
+        }
+        .help(NSLocalizedString(
+            "Save a copy of the last recording wherever you want. The original stays where it is.",
+            comment: "Save copy button tooltip"
+        ))
+        .accessibilityIdentifier("saveCopyButton")
+    }
+
+    /// Confirmation courte : le nom de la copie et un bouton Finder qui la
+    /// vise, jamais l'original.
+    private func savedCopyRow(_ url: URL) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+            Text(NSLocalizedString("Saved", comment: "Copy saved confirmation"))
+                .font(.caption.weight(.semibold))
+            Text(url.lastPathComponent)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+            Spacer(minLength: 4)
+            Button(NSLocalizedString("Show in Finder", comment: "Reveal last file button")) {
+                model.revealSavedCopy()
+            }
+            .controlSize(.small)
+        }
+        .accessibilityIdentifier("savedCopyRow")
+    }
+
     /// Sortie API : progression, succès ou échec avec réessai. Un échec garde
-    /// le fichier local et son chemin ; un succès temporaire retire le fichier.
+    /// le fichier local et son chemin ; un succès le laisse aussi en place,
+    /// puisque « Enregistrer sous… » doit rester utilisable.
     @ViewBuilder
     private var uploadStatusRow: some View {
         switch model.uploadState {
@@ -587,11 +664,6 @@ struct ContentView: View {
                     comment: "Idle status when the selected microphone is missing"
                 ),
                 microphone.rememberedDisplayName
-            )
-        case .destinationMissing:
-            return NSLocalizedString(
-                "Choose an output folder or enter an API output.",
-                comment: "Idle status without output folder or API output"
             )
         case .allowed:
             return readyDetail(

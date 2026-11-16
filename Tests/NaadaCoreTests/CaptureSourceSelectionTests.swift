@@ -9,18 +9,12 @@ final class CaptureSourceSelectionTests: XCTestCase {
         uid: "AppleUSBAudioEngine:Micro:1234",
         name: "Micro USB"
     )
-    private let outputFolder = "/tmp/naada-capture"
-
     private func decision(
         _ selection: CaptureSourceSelection,
-        outputFolderPath: String? = "/tmp/naada-capture",
-        apiOutputURLText: String? = nil,
         applications: [RememberedSource] = [],
         microphones: [MicrophoneChoice] = []
     ) -> CaptureStartDecision {
         selection.startDecision(
-            outputFolderPath: outputFolderPath,
-            apiOutputURLText: apiOutputURLText,
             isApplicationAvailable: { applications.contains($0) },
             isMicrophoneAvailable: { microphones.contains($0) }
         )
@@ -62,7 +56,6 @@ final class CaptureSourceSelectionTests: XCTestCase {
         var microphoneQueries = 0
 
         let result = CaptureSourceSelection().startDecision(
-            outputFolderPath: outputFolder,
             isApplicationAvailable: { _ in
                 applicationQueries += 1
                 return true
@@ -111,7 +104,6 @@ final class CaptureSourceSelectionTests: XCTestCase {
         var microphoneQueries = 0
 
         let result = CaptureSourceSelection(application: chrome).startDecision(
-            outputFolderPath: outputFolder,
             isApplicationAvailable: { _ in true },
             isMicrophoneAvailable: { _ in
                 microphoneQueries += 1
@@ -123,82 +115,32 @@ final class CaptureSourceSelectionTests: XCTestCase {
         XCTAssertEqual(microphoneQueries, 0)
     }
 
-    func testMissingOrBlankOutputFolderAndAPIOutputIsRefused() {
+    // MARK: - Aucune destination obligatoire
+
+    func testStartIsAllowedWithoutFolderOrAPIOutput() {
         let selection = CaptureSourceSelection(microphone: usbMicrophone)
 
         XCTAssertEqual(
-            decision(selection, outputFolderPath: nil, microphones: [usbMicrophone]),
-            .destinationMissing
-        )
-        XCTAssertEqual(
-            decision(selection, outputFolderPath: "", microphones: [usbMicrophone]),
-            .destinationMissing
-        )
-        XCTAssertEqual(
-            decision(selection, outputFolderPath: "   ", microphones: [usbMicrophone]),
-            .destinationMissing
+            decision(selection, microphones: [usbMicrophone]),
+            .allowed,
+            "sans dossier ni sortie API, le démarrage reste autorisé"
         )
     }
 
-    func testValidAPIOutputIsEnoughWithoutFolder() {
-        let selection = CaptureSourceSelection(microphone: usbMicrophone)
-
-        XCTAssertEqual(
-            decision(
-                selection,
-                outputFolderPath: nil,
-                apiOutputURLText: "https://example.com/receive/token",
-                microphones: [usbMicrophone]
-            ),
-            .allowed
-        )
-        XCTAssertEqual(
-            decision(
-                selection,
-                outputFolderPath: "   ",
-                apiOutputURLText: "http://localhost:8787/upload",
-                microphones: [usbMicrophone]
-            ),
-            .allowed
-        )
-    }
-
-    func testInvalidOrBlankAPIOutputDoesNotReplaceFolder() {
-        let selection = CaptureSourceSelection(microphone: usbMicrophone)
-
-        for raw in [nil, "", "   ", "not a URL", "http://example.com/upload"] {
-            XCTAssertEqual(
-                decision(
-                    selection,
-                    outputFolderPath: nil,
-                    apiOutputURLText: raw,
-                    microphones: [usbMicrophone]
-                ),
-                .destinationMissing,
-                "une URL API invalide ne doit pas autoriser le démarrage"
-            )
-        }
-    }
-
-    func testFolderIsEnoughEvenWithInvalidAPIOutput() {
-        let selection = CaptureSourceSelection(microphone: usbMicrophone)
-
-        XCTAssertEqual(
-            decision(
-                selection,
-                outputFolderPath: outputFolder,
-                apiOutputURLText: "not a URL",
-                microphones: [usbMicrophone]
-            ),
-            .allowed
-        )
-    }
-
-    func testUnavailableSourceIsReportedBeforeMissingFolder() {
+    func testStartIsAllowedForApplicationOnlyWithoutDestination() {
         let selection = CaptureSourceSelection(application: chrome)
 
         XCTAssertEqual(
-            decision(selection, outputFolderPath: nil),
+            decision(selection, applications: [chrome]),
+            .allowed
+        )
+    }
+
+    func testUnavailableSourceIsReportedWithoutDestination() {
+        let selection = CaptureSourceSelection(application: chrome)
+
+        XCTAssertEqual(
+            decision(selection),
             .applicationUnavailable(chrome)
         )
     }
@@ -276,6 +218,69 @@ final class CaptureSourceSelectionTests: XCTestCase {
 
         XCTAssertTrue(RemoteUploadWorkspace.removeFile(inside, in: workspace))
         XCTAssertFalse(fileManager.fileExists(atPath: inside.path))
+    }
+
+    func testWorkspaceRemovalNeedsTheFileToExistElsewhere() throws {
+        let fileManager = FileManager.default
+        let root = fileManager.temporaryDirectory
+            .appendingPathComponent("naada-redundant-\(UUID().uuidString)", isDirectory: true)
+        let workspace = root.appendingPathComponent("com.naada.recorder", isDirectory: true)
+        let kept = workspace.appendingPathComponent("kept.mp3")
+        let outside = root.appendingPathComponent("outside.mp3")
+        defer { try? fileManager.removeItem(at: root) }
+
+        try fileManager.createDirectory(at: workspace, withIntermediateDirectories: true)
+        XCTAssertTrue(fileManager.createFile(atPath: kept.path, contents: Data([1])))
+        XCTAssertTrue(fileManager.createFile(atPath: outside.path, contents: Data([2])))
+
+        XCTAssertFalse(
+            RemoteUploadWorkspace.removeWhenRedundant(
+                kept,
+                in: workspace,
+                existsElsewhere: false
+            ),
+            "un fichier jamais envoyé ni copié est conservé"
+        )
+        XCTAssertTrue(fileManager.fileExists(atPath: kept.path))
+
+        XCTAssertFalse(
+            RemoteUploadWorkspace.removeWhenRedundant(
+                outside,
+                in: workspace,
+                existsElsewhere: true
+            ),
+            "même redondant, un fichier hors du dossier de travail n'est jamais supprimé"
+        )
+        XCTAssertTrue(fileManager.fileExists(atPath: outside.path))
+
+        XCTAssertTrue(
+            RemoteUploadWorkspace.removeWhenRedundant(
+                kept,
+                in: workspace,
+                existsElsewhere: true
+            )
+        )
+        XCTAssertFalse(fileManager.fileExists(atPath: kept.path))
+    }
+
+    func testWorkspaceRemovalWithoutFileOrFolderDoesNothing() {
+        let workspace = URL(fileURLWithPath: "/tmp/naada-workspace", isDirectory: true)
+        let file = workspace.appendingPathComponent("kept.mp3")
+
+        XCTAssertFalse(
+            RemoteUploadWorkspace.removeWhenRedundant(
+                nil,
+                in: workspace,
+                existsElsewhere: true
+            )
+        )
+        XCTAssertFalse(
+            RemoteUploadWorkspace.removeWhenRedundant(
+                file,
+                in: nil,
+                existsElsewhere: true
+            )
+        )
     }
 
     // MARK: - MicrophoneChoice
