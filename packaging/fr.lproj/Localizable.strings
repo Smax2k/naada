@@ -34,6 +34,8 @@
 "Choose an application…" = "Choisir une application…";
 "Refresh the list of open applications" = "Actualiser la liste des applications ouvertes";
 "Output folder" = "Dossier de sortie";
+"Clear" = "Effacer";
+"None" = "Aucun";
 "Choose…" = "Choisir…";
 "Session title" = "Titre de session";
 "Meeting, class, call…" = "Réunion, cours, appel…";
@@ -166,3 +168,6 @@
 "The server answered with an unexpected status (%ld)." = "Le serveur a répondu avec un statut inattendu (%ld).";
 "The upload could not be completed." = "L'envoi n'a pas pu aboutir.";
 "The reception URL could not be saved in the Keychain." = "L'URL de réception n'a pas pu être enregistrée dans le Trousseau.";
+"Choose an output folder or enter an API output." = "Choisissez un dossier de sortie ou saisissez une sortie API.";
+"The recording was kept in the app's temporary folder: %@" = "L'enregistrement a été conservé dans le dossier temporaire de l'application : %@";
+"The app's temporary output folder could not be created: %@" = "Le dossier de sortie temporaire de l'application n'a pas pu être créé : %@";

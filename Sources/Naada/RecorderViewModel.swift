@@ -63,6 +63,10 @@ final class RecorderViewModel: ObservableObject {
     @Published private(set) var session = RecordingSession()
     @Published private(set) var now = Date()
     @Published private(set) var lastOutputURL: URL?
+    /// Vrai quand le dernier fichier a été écrit dans le dossier de travail
+    /// temporaire, faute de dossier choisi. Seul ce fichier peut être supprimé
+    /// après un envoi réussi ; jamais un fichier du dossier de l'utilisateur.
+    @Published private(set) var lastOutputWasTemporary = false
     @Published private(set) var audioLevel: Float = 0
     @Published private(set) var presets: [RecordingPreset] = []
     @Published var errorMessage: String?
@@ -82,6 +86,9 @@ final class RecorderViewModel: ObservableObject {
     /// Durée de la dernière capture finalisée, en secondes entières, pour
     /// l'en-tête `X-Naada-Duration`. Absente si la durée n'est pas connue.
     private var lastRecordingDuration: Int?
+    /// Dossier de travail réellement utilisé pour la dernière capture, quand
+    /// aucun dossier n'était choisi. Sert de frontière à la suppression.
+    private var lastTemporaryOutputFolder: URL?
     private var lastSuggestedTitle = ""
     private var workspaceObservers: [NSObjectProtocol] = []
     /// Vrai dès le premier buffer non vide : la phase « enregistrement » ne
@@ -163,10 +170,12 @@ final class RecorderViewModel: ObservableObject {
     }
 
     /// Décision unique de démarrage : aucune source, source manquante ou
-    /// dossier absent bloquent le bouton et sont nommés à l'écran.
+    /// destination absente (ni dossier ni URL API valide) bloquent le bouton
+    /// et sont nommés à l'écran.
     var startDecision: CaptureStartDecision {
         captureSelection.startDecision(
             outputFolderPath: outputFolder?.path,
+            apiOutputURLText: apiOutputURLText,
             isApplicationAvailable: { source in
                 self.applications.contains { application in
                     application.rememberedSource == source && application.isRunning
@@ -227,6 +236,13 @@ final class RecorderViewModel: ObservableObject {
 
     var canStop: Bool {
         session.state.isRecording
+    }
+
+    /// La carte de sortie reste visible après un envoi réussi même quand le
+    /// fichier temporaire a été supprimé : elle montre alors « Sent », sans
+    /// chemin disparu ni bouton Finder.
+    var showsOutputCard: Bool {
+        lastOutputURL != nil || uploadState == .succeeded
     }
 
     var isBusy: Bool {
@@ -306,6 +322,13 @@ final class RecorderViewModel: ObservableObject {
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
         outputFolder = url
+    }
+
+    /// Efface seulement le choix de dossier : `outputFolder = nil` retire la
+    /// clé mémorisée, et aucun fichier ni dossier n'est supprimé sur disque.
+    func clearOutputFolder() {
+        guard !isBusy else { return }
+        outputFolder = nil
     }
 
     // MARK: - Presets
@@ -392,8 +415,29 @@ final class RecorderViewModel: ObservableObject {
         refreshApplications()
         refreshMicrophones()
 
-        guard startDecision == .allowed, let folder = outputFolder else {
+        guard startDecision == .allowed else {
             return
+        }
+
+        let folder: URL
+        let usesTemporaryFolder: Bool
+        if let outputFolder {
+            folder = outputFolder
+            usesTemporaryFolder = false
+        } else {
+            do {
+                folder = try temporaryOutputFolder()
+            } catch {
+                errorMessage = String(
+                    format: NSLocalizedString(
+                        "The app's temporary output folder could not be created: %@",
+                        comment: "Temporary output folder creation failure"
+                    ),
+                    error.localizedDescription
+                )
+                return
+            }
+            usesTemporaryFolder = true
         }
 
         let application = selectedLiveApplication
@@ -401,6 +445,8 @@ final class RecorderViewModel: ObservableObject {
 
         errorMessage = nil
         lastOutputURL = nil
+        lastOutputWasTemporary = usesTemporaryFolder
+        lastTemporaryOutputFolder = usesTemporaryFolder ? folder : nil
         lastRecordingDuration = nil
         uploadTask?.cancel()
         uploadTask = nil
@@ -650,6 +696,7 @@ final class RecorderViewModel: ObservableObject {
                 self.uploadToken = nil
                 self.uploadTask = nil
                 self.uploadState = .succeeded
+                self.removeTemporaryOutputAfterSuccess()
             } catch is CancellationError {
                 // Envoi annulé volontairement : aucun échec à afficher.
             } catch let error as RemoteUploadError {
@@ -693,6 +740,45 @@ final class RecorderViewModel: ObservableObject {
             return
         }
         outputFolder = URL(fileURLWithPath: path, isDirectory: true)
+    }
+
+    /// Dossier de travail sous les caches de l'utilisateur, créé à la demande
+    /// quand aucun dossier n'est choisi.
+    private func temporaryOutputFolder() throws -> URL {
+        let caches = try FileManager.default.url(
+            for: .cachesDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )
+        let folder = RemoteUploadWorkspace.folder(
+            in: caches,
+            bundleIdentifier: Bundle.main.bundleIdentifier
+        )
+        try FileManager.default.createDirectory(
+            at: folder,
+            withIntermediateDirectories: true
+        )
+        return folder
+    }
+
+    /// Après un envoi réussi, supprime le seul fichier écrit par Naada dans
+    /// son dossier de travail. Le chemin est vérifié : un fichier du dossier
+    /// choisi par l'utilisateur n'est jamais retiré.
+    private func removeTemporaryOutputAfterSuccess() {
+        guard lastOutputWasTemporary,
+              let url = lastOutputURL,
+              let folder = lastTemporaryOutputFolder,
+              RemoteUploadWorkspace.removeFile(url, in: folder)
+        else {
+            // Le fichier reste alors récupérable, et le bouton Finder reste
+            // disponible : un échec de suppression ne doit jamais perdre du son.
+            return
+        }
+
+        lastOutputURL = nil
+        lastOutputWasTemporary = false
+        lastTemporaryOutputFolder = nil
     }
 
     private func observeWorkspace() {

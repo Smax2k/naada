@@ -34,6 +34,8 @@
 "Choose an application…" = "Choose an application…";
 "Refresh the list of open applications" = "Refresh the list of open applications";
 "Output folder" = "Output folder";
+"Clear" = "Clear";
+"None" = "None";
 "Choose…" = "Choose…";
 "Session title" = "Session title";
 "Meeting, class, call…" = "Meeting, class, call…";
@@ -166,3 +168,6 @@
 "The server answered with an unexpected status (%ld)." = "The server answered with an unexpected status (%ld).";
 "The upload could not be completed." = "The upload could not be completed.";
 "The reception URL could not be saved in the Keychain." = "The reception URL could not be saved in the Keychain.";
+"Choose an output folder or enter an API output." = "Choose an output folder or enter an API output.";
+"The recording was kept in the app's temporary folder: %@" = "The recording was kept in the app's temporary folder: %@";
+"The app's temporary output folder could not be created: %@" = "The app's temporary output folder could not be created: %@";

@@ -131,6 +131,53 @@ public enum RemoteUploadEndpoint {
     }
 }
 
+/// Dossier de travail temporaire utilisé quand aucune destination locale n'est
+/// choisie mais qu'une sortie API l'est : l'enregistrement y est écrit, puis
+/// supprimé après un envoi réussi. Un fichier hors de ce dossier n'est jamais
+/// supprimé par ce chemin.
+public enum RemoteUploadWorkspace {
+    /// Sous-dossier des caches de l'utilisateur, nommé d'après le bundle id.
+    /// Vide en entrée, le nom de repli `Naada` évite un dossier de caches
+    /// racine.
+    public static func folder(
+        in cachesDirectory: URL,
+        bundleIdentifier: String?
+    ) -> URL {
+        let trimmed = bundleIdentifier?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let name = trimmed.isEmpty ? "Naada" : trimmed
+        return cachesDirectory.appendingPathComponent(name, isDirectory: true)
+    }
+
+    /// Vrai seulement pour un fichier contenu dans le dossier de travail :
+    /// le dossier lui-même, un voisin ou un chemin choisi par l'utilisateur
+    /// sont refusés.
+    public static func contains(_ fileURL: URL, in folder: URL) -> Bool {
+        let folderPath = folder.standardizedFileURL.path
+        let filePath = fileURL.standardizedFileURL.path
+        guard filePath != folderPath else { return false }
+        let prefix = folderPath.hasSuffix("/") ? folderPath : folderPath + "/"
+        return filePath.hasPrefix(prefix)
+    }
+
+    /// Supprime un fichier seulement s'il appartient au dossier de travail.
+    /// Retourne faux, sans rien toucher, pour tout autre chemin.
+    @discardableResult
+    public static func removeFile(
+        _ fileURL: URL,
+        in folder: URL,
+        fileManager: FileManager = .default
+    ) -> Bool {
+        guard contains(fileURL, in: folder) else { return false }
+        do {
+            try fileManager.removeItem(at: fileURL)
+            return true
+        } catch {
+            return false
+        }
+    }
+}
+
 /// Requête `PUT` construite à partir d'un fichier finalisé. Le corps n'est
 /// jamais porté par la requête : le service envoie les octets du fichier en
 /// streaming.

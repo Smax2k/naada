@@ -139,13 +139,23 @@ L'URL de réception est saisie dans la fenêtre et conservée dans le Trousseau
 (mot de passe générique, compte `reception-url`), jamais dans `UserDefaults` ni
 dans un preset ; elle n'est jamais journalisée. Vide, la fonction est inactive.
 
-Après la finalisation du MP3, le fichier local reste la copie de référence et
-les octets sont envoyés par `URLSession.upload(for:fromFile:)` — jamais chargés
-en mémoire — en `PUT`, avec `Content-Type: audio/mpeg`, `X-Naada-Title`,
-`X-Naada-Filename` (UTF-8 percent-encodé, NFC) et `X-Naada-Duration`. Seul
-`201` vaut succès ; `404`, `413`, `415` et tout autre statut deviennent des
-erreurs typées, avec réessai dans la carte du fichier. Un échec ne touche jamais
-au fichier local. Pas de reprise d'envoi interrompu, pas de multipart.
+Après la finalisation du MP3, le fichier reste la copie de référence lorsque
+le dossier choisi existe, et les octets sont envoyés par
+`URLSession.upload(for:fromFile:)` — jamais chargés en mémoire — en `PUT`, avec
+`Content-Type: audio/mpeg`, `X-Naada-Title`, `X-Naada-Filename` (UTF-8
+percent-encodé, NFC) et `X-Naada-Duration`. Seul `201` vaut succès ; `404`,
+`413`, `415` et tout autre statut deviennent des erreurs typées, avec réessai
+dans la carte du fichier.
+
+Un dossier de sortie ou une URL API valide suffit à démarrer : sans dossier,
+l'URL API est la destination. Le MP3 est alors écrit dans
+`Caches/<bundle id>`, créé à la demande avec `RecordingFile.create`, puis
+supprimé après un envoi réussi. La suppression vérifie que le chemin appartient
+bien à ce dossier de travail : un fichier du dossier choisi par l'utilisateur
+n'est jamais retiré. Un échec conserve le fichier temporaire, dont le dossier
+est nommé dans l'erreur, et « Réessayer » le renvoie ; ces fichiers orphelins ne
+sont pas nettoyés automatiquement. Pas de reprise d'envoi interrompu, pas de
+multipart.
 
 ## Limites connues
 
