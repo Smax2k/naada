@@ -35,8 +35,8 @@ struct ContentView: View {
                     .padding(.top, 14)
             }
 
-            if let url = model.lastOutputURL {
-                outputCard(url)
+            if model.showsOutputCard {
+                outputCard(model.lastOutputURL)
                     .padding(.top, 14)
             }
         }
@@ -278,6 +278,14 @@ struct ContentView: View {
                                 .stroke(Color(nsColor: .separatorColor).opacity(0.7))
                         )
 
+                    if model.outputFolder != nil {
+                        Button(NSLocalizedString("Clear", comment: "Clear output folder button")) {
+                            model.clearOutputFolder()
+                        }
+                        .frame(width: settingActionWidth, alignment: .trailing)
+                        .disabled(model.isBusy)
+                    }
+
                     Button(NSLocalizedString("Choose…", comment: "Choose output folder button")) {
                         model.chooseOutputFolder()
                     }
@@ -395,26 +403,28 @@ struct ContentView: View {
         )
     }
 
-    private func outputCard(_ url: URL) -> some View {
+    private func outputCard(_ url: URL?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(NSLocalizedString("Last recorded file", comment: "Last output file title"))
-                        .font(.callout.weight(.semibold))
-                    Text(url.lastPathComponent)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .textSelection(.enabled)
+            if let url {
+                HStack(spacing: 10) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(NSLocalizedString("Last recorded file", comment: "Last output file title"))
+                            .font(.callout.weight(.semibold))
+                        Text(url.lastPathComponent)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .textSelection(.enabled)
+                    }
+                    Spacer()
+                    Button(NSLocalizedString("Show in Finder", comment: "Reveal last file button")) {
+                        model.revealLastOutput()
+                    }
+                    .controlSize(.small)
                 }
-                Spacer()
-                Button(NSLocalizedString("Show in Finder", comment: "Reveal last file button")) {
-                    model.revealLastOutput()
-                }
-                .controlSize(.small)
             }
 
             uploadStatusRow
@@ -423,8 +433,8 @@ struct ContentView: View {
         .background(cardBackground)
     }
 
-    /// Sortie API : progression, succès ou échec avec réessai. Le fichier
-    /// local est déjà écrit et n'est jamais retiré de la carte.
+    /// Sortie API : progression, succès ou échec avec réessai. Un échec garde
+    /// le fichier local et son chemin ; un succès temporaire retire le fichier.
     @ViewBuilder
     private var uploadStatusRow: some View {
         switch model.uploadState {
@@ -457,12 +467,25 @@ struct ContentView: View {
                     Text(error.message)
                         .font(.caption)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(NSLocalizedString(
-                        "The local file was kept.",
-                        comment: "API upload failure keeps local file"
-                    ))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    if model.lastOutputWasTemporary, let url = model.lastOutputURL {
+                        Text(String(
+                            format: NSLocalizedString(
+                                "The recording was kept in the app's temporary folder: %@",
+                                comment: "API upload failure keeps temporary recording with its folder"
+                            ),
+                            url.deletingLastPathComponent().path
+                        ))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    } else {
+                        Text(NSLocalizedString(
+                            "The local file was kept.",
+                            comment: "API upload failure keeps local file"
+                        ))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Spacer(minLength: 4)
                 Button(NSLocalizedString("Retry", comment: "API upload retry button")) {
@@ -565,51 +588,16 @@ struct ContentView: View {
                 ),
                 microphone.rememberedDisplayName
             )
-        case .outputFolderMissing:
-            return folderMissingDetail(
-                applicationName: applicationName,
-                microphoneName: microphoneName
+        case .destinationMissing:
+            return NSLocalizedString(
+                "Choose an output folder or enter an API output.",
+                comment: "Idle status without output folder or API output"
             )
         case .allowed:
             return readyDetail(
                 applicationName: applicationName,
                 microphoneName: microphoneName
             )
-        }
-    }
-
-    private func folderMissingDetail(
-        applicationName: String?,
-        microphoneName: String?
-    ) -> String {
-        switch (applicationName, microphoneName) {
-        case let (application?, microphone?):
-            return String(
-                format: NSLocalizedString(
-                    "Choose an output folder for %@ and the microphone “%@”.",
-                    comment: "Idle status without output folder for application and microphone"
-                ),
-                application,
-                microphone
-            )
-        case let (application?, nil):
-            return String(
-                format: NSLocalizedString(
-                    "Choose an output folder for %@.",
-                    comment: "Idle status without output folder"
-                ),
-                application
-            )
-        case let (nil, microphone?):
-            return String(
-                format: NSLocalizedString(
-                    "Choose an output folder for the microphone “%@”.",
-                    comment: "Idle status without output folder for microphone"
-                ),
-                microphone
-            )
-        case (nil, nil):
-            return NSLocalizedString("No folder chosen", comment: "Output folder placeholder")
         }
     }
 
@@ -650,7 +638,7 @@ struct ContentView: View {
 
     private var folderDisplay: String {
         guard let folder = model.outputFolder else {
-            return NSLocalizedString("No folder chosen", comment: "Output folder placeholder")
+            return NSLocalizedString("None", comment: "No output folder placeholder")
         }
         return (folder.path as NSString).abbreviatingWithTildeInPath
     }

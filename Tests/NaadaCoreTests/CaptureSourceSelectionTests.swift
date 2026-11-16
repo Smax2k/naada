@@ -14,11 +14,13 @@ final class CaptureSourceSelectionTests: XCTestCase {
     private func decision(
         _ selection: CaptureSourceSelection,
         outputFolderPath: String? = "/tmp/naada-capture",
+        apiOutputURLText: String? = nil,
         applications: [RememberedSource] = [],
         microphones: [MicrophoneChoice] = []
     ) -> CaptureStartDecision {
         selection.startDecision(
             outputFolderPath: outputFolderPath,
+            apiOutputURLText: apiOutputURLText,
             isApplicationAvailable: { applications.contains($0) },
             isMicrophoneAvailable: { microphones.contains($0) }
         )
@@ -121,20 +123,74 @@ final class CaptureSourceSelectionTests: XCTestCase {
         XCTAssertEqual(microphoneQueries, 0)
     }
 
-    func testMissingOrBlankOutputFolderIsRefused() {
+    func testMissingOrBlankOutputFolderAndAPIOutputIsRefused() {
         let selection = CaptureSourceSelection(microphone: usbMicrophone)
 
         XCTAssertEqual(
             decision(selection, outputFolderPath: nil, microphones: [usbMicrophone]),
-            .outputFolderMissing
+            .destinationMissing
         )
         XCTAssertEqual(
             decision(selection, outputFolderPath: "", microphones: [usbMicrophone]),
-            .outputFolderMissing
+            .destinationMissing
         )
         XCTAssertEqual(
             decision(selection, outputFolderPath: "   ", microphones: [usbMicrophone]),
-            .outputFolderMissing
+            .destinationMissing
+        )
+    }
+
+    func testValidAPIOutputIsEnoughWithoutFolder() {
+        let selection = CaptureSourceSelection(microphone: usbMicrophone)
+
+        XCTAssertEqual(
+            decision(
+                selection,
+                outputFolderPath: nil,
+                apiOutputURLText: "https://example.com/receive/token",
+                microphones: [usbMicrophone]
+            ),
+            .allowed
+        )
+        XCTAssertEqual(
+            decision(
+                selection,
+                outputFolderPath: "   ",
+                apiOutputURLText: "http://localhost:8787/upload",
+                microphones: [usbMicrophone]
+            ),
+            .allowed
+        )
+    }
+
+    func testInvalidOrBlankAPIOutputDoesNotReplaceFolder() {
+        let selection = CaptureSourceSelection(microphone: usbMicrophone)
+
+        for raw in [nil, "", "   ", "not a URL", "http://example.com/upload"] {
+            XCTAssertEqual(
+                decision(
+                    selection,
+                    outputFolderPath: nil,
+                    apiOutputURLText: raw,
+                    microphones: [usbMicrophone]
+                ),
+                .destinationMissing,
+                "une URL API invalide ne doit pas autoriser le démarrage"
+            )
+        }
+    }
+
+    func testFolderIsEnoughEvenWithInvalidAPIOutput() {
+        let selection = CaptureSourceSelection(microphone: usbMicrophone)
+
+        XCTAssertEqual(
+            decision(
+                selection,
+                outputFolderPath: outputFolder,
+                apiOutputURLText: "not a URL",
+                microphones: [usbMicrophone]
+            ),
+            .allowed
         )
     }
 
@@ -145,6 +201,81 @@ final class CaptureSourceSelectionTests: XCTestCase {
             decision(selection, outputFolderPath: nil),
             .applicationUnavailable(chrome)
         )
+    }
+
+    // MARK: - Dossier de travail temporaire
+
+    func testWorkspaceFolderIsUnderTheBundleIdentifier() {
+        let caches = URL(fileURLWithPath: "/Users/me/Library/Caches", isDirectory: true)
+
+        XCTAssertEqual(
+            RemoteUploadWorkspace.folder(
+                in: caches,
+                bundleIdentifier: "com.naada.recorder"
+            ).path,
+            "/Users/me/Library/Caches/com.naada.recorder"
+        )
+        XCTAssertEqual(
+            RemoteUploadWorkspace.folder(in: caches, bundleIdentifier: nil).path,
+            "/Users/me/Library/Caches/Naada"
+        )
+        XCTAssertEqual(
+            RemoteUploadWorkspace.folder(in: caches, bundleIdentifier: "  ").path,
+            "/Users/me/Library/Caches/Naada"
+        )
+    }
+
+    func testWorkspaceContainsOnlyItsOwnChildren() {
+        let workspace = URL(
+            fileURLWithPath: "/Users/me/Library/Caches/com.naada.recorder",
+            isDirectory: true
+        )
+
+        XCTAssertTrue(
+            RemoteUploadWorkspace.contains(
+                URL(fileURLWithPath: "/Users/me/Library/Caches/com.naada.recorder/2026 11 16 Meeting.mp3"),
+                in: workspace
+            )
+        )
+        XCTAssertFalse(
+            RemoteUploadWorkspace.contains(workspace, in: workspace),
+            "le dossier de travail lui-même n'est pas un fichier à supprimer"
+        )
+        XCTAssertFalse(
+            RemoteUploadWorkspace.contains(
+                URL(fileURLWithPath: "/Users/me/Library/Caches/com.naada.recorder-other/Meeting.mp3"),
+                in: workspace
+            )
+        )
+        XCTAssertFalse(
+            RemoteUploadWorkspace.contains(
+                URL(fileURLWithPath: "/Users/me/Recordings/Meeting.mp3"),
+                in: workspace
+            )
+        )
+    }
+
+    func testWorkspaceRemovalRefusesFilesOutsideIt() throws {
+        let fileManager = FileManager.default
+        let root = fileManager.temporaryDirectory
+            .appendingPathComponent("naada-workspace-\(UUID().uuidString)", isDirectory: true)
+        let workspace = root.appendingPathComponent("com.naada.recorder", isDirectory: true)
+        let inside = workspace.appendingPathComponent("inside.mp3")
+        let outside = root.appendingPathComponent("outside.mp3")
+        defer { try? fileManager.removeItem(at: root) }
+
+        try fileManager.createDirectory(at: workspace, withIntermediateDirectories: true)
+        XCTAssertTrue(fileManager.createFile(atPath: inside.path, contents: Data([1])))
+        XCTAssertTrue(fileManager.createFile(atPath: outside.path, contents: Data([2])))
+
+        XCTAssertFalse(
+            RemoteUploadWorkspace.removeFile(outside, in: workspace),
+            "un fichier hors du dossier de travail ne doit jamais être supprimé"
+        )
+        XCTAssertTrue(fileManager.fileExists(atPath: outside.path))
+
+        XCTAssertTrue(RemoteUploadWorkspace.removeFile(inside, in: workspace))
+        XCTAssertFalse(fileManager.fileExists(atPath: inside.path))
     }
 
     // MARK: - MicrophoneChoice

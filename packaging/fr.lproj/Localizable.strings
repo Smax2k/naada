@@ -34,6 +34,8 @@
 "Choose an application…" = "Choisir une application…";
 "Refresh the list of open applications" = "Actualiser la liste des applications ouvertes";
 "Output folder" = "Dossier de sortie";
+"Clear" = "Effacer";
+"None" = "Aucun";
 "Choose…" = "Choisir…";
 "Session title" = "Titre de session";
 "Meeting, class, call…" = "Réunion, cours, appel…";
@@ -176,3 +178,7 @@
 "If sending fails, the local file is kept and you can retry it from its card." = "Si l'envoi échoue, le fichier local est conservé et vous pouvez réessayer depuis sa carte.";
 "The address may contain a secret: it is kept in the macOS Keychain, never in preferences, a preset or a log. It must start with https." = "L'adresse peut contenir un secret : elle est conservée dans le Trousseau macOS, jamais dans les préférences, un preset ou un journal. Elle doit commencer par https.";
 "201 means sent. 404 is an unknown or revoked link, 413 a file over 100 MB, 415 a refused format; any other answer keeps the file and offers a retry." = "201 signifie envoyé. 404 est un lien inconnu ou révoqué, 413 un fichier de plus de 100 Mo, 415 un format refusé ; toute autre réponse conserve le fichier et propose de réessayer.";
+"Choose an output folder or enter an API output." = "Choisissez un dossier de sortie ou saisissez une sortie API.";
+"The recording was kept in the app's temporary folder: %@" = "L'enregistrement a été conservé dans le dossier temporaire de l'application : %@";
+"The app's temporary output folder could not be created: %@" = "Le dossier de sortie temporaire de l'application n'a pas pu être créé : %@";
+"Without an output folder, the recording is written to a temporary file that is deleted once the upload succeeds, and kept if it fails." = "Sans dossier de sortie, l'enregistrement est écrit dans un fichier temporaire, supprimé une fois l'envoi réussi et conservé s'il échoue.";

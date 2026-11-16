@@ -34,6 +34,8 @@
 "Choose an application…" = "Choose an application…";
 "Refresh the list of open applications" = "Refresh the list of open applications";
 "Output folder" = "Output folder";
+"Clear" = "Clear";
+"None" = "None";
 "Choose…" = "Choose…";
 "Session title" = "Session title";
 "Meeting, class, call…" = "Meeting, class, call…";
@@ -176,3 +178,7 @@
 "If sending fails, the local file is kept and you can retry it from its card." = "If sending fails, the local file is kept and you can retry it from its card.";
 "The address may contain a secret: it is kept in the macOS Keychain, never in preferences, a preset or a log. It must start with https." = "The address may contain a secret: it is kept in the macOS Keychain, never in preferences, a preset or a log. It must start with https.";
 "201 means sent. 404 is an unknown or revoked link, 413 a file over 100 MB, 415 a refused format; any other answer keeps the file and offers a retry." = "201 means sent. 404 is an unknown or revoked link, 413 a file over 100 MB, 415 a refused format; any other answer keeps the file and offers a retry.";
+"Choose an output folder or enter an API output." = "Choose an output folder or enter an API output.";
+"The recording was kept in the app's temporary folder: %@" = "The recording was kept in the app's temporary folder: %@";
+"The app's temporary output folder could not be created: %@" = "The app's temporary output folder could not be created: %@";
+"Without an output folder, the recording is written to a temporary file that is deleted once the upload succeeds, and kept if it fails." = "Without an output folder, the recording is written to a temporary file that is deleted once the upload succeeds, and kept if it fails.";

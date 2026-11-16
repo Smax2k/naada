@@ -34,7 +34,8 @@ dialog appears before you click **Record**.
 
 The app declares a single entitlement, `com.apple.security.device.audio-input`,
 required for the microphone under the hardened runtime. It has no account and
-no telemetry; files are written only to the folder you choose. The only network
+no telemetry; files are written to the folder you choose, or to a per-app
+temporary cache folder when you rely on the API output alone. The only network
 request is the optional API output you configure yourself, and it sends nothing
 but the finished MP3 to that one address.
 
@@ -97,10 +98,12 @@ recorded in [`docs/NOTARISATION.md`](docs/NOTARISATION.md).
 ## Usage
 
 1. Choose an **application**, a **microphone**, or both.
-2. Choose the **output folder** (`Choose…`). The last folder is remembered.
+2. Optionally choose an **output folder** (`Choose…`). The last folder is
+   remembered; **Clear** forgets it without deleting anything on disk.
 3. Adjust the **session title** (it defaults to the application name).
 4. Paste an **API output** URL if each finished MP3 should also be sent there
-   (`PUT`); leave the field empty to disable it.
+   (`PUT`); leave the field empty to disable it. A folder, an API output, or
+   both are required to start.
 5. Click **Record**, then **Stop**.
 
 Presets keep a source, a title and a folder together for repeat sessions.
@@ -126,12 +129,19 @@ Name: `YYYY MM DD <session title>.mp3`
 - Audio is MPEG-1 Layer III, 48 kHz, stereo, 192 kbit/s, encoded by the Shine
   encoder compiled into the app.
 - No ID3 tag is written: the file name carries the date and the session title.
+- With no output folder but a valid API output, the MP3 is written to the
+  app's own folder under the user's `Caches` directory, then removed after a
+  successful send. A failed send keeps it there for **Retry** and **Show in
+  Finder**. Such leftovers are not cleaned automatically.
 
 ## API output
 
 Optional. Leave the field empty to disable it; with an address set, each
-finalized MP3 is also sent there — the file always stays in the output folder,
-and a failed upload never removes or moves it.
+finalized MP3 is also sent there. With an output folder chosen, the file always
+stays there and a failed upload never removes or moves it. Without a folder,
+the API output is a destination on its own: the MP3 is written to the app's
+temporary cache folder and removed after a successful send; a failed send keeps
+it there, and the error names that folder.
 
 - `PUT` the address you paste, with the MP3 bytes streamed from disk as the
   body, `Content-Type: audio/mpeg`, and `X-Naada-Title`, `X-Naada-Filename`
@@ -142,7 +152,7 @@ and a failed upload never removes or moves it.
   generic password — never in preferences or in a preset, and never logged.
 - `201` means sent; `404` is an unknown or revoked link, `413` a file over
   100 MB, `415` a refused format, and any other answer or a network failure
-  shows a **Retry** button. The local file is untouched.
+  shows a **Retry** button. A failed send keeps the local file.
 
 ## Tests
 

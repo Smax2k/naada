@@ -71,6 +71,14 @@ struct InfoPopoverView: View {
             .fixedSize(horizontal: false, vertical: true)
 
             Text(NSLocalizedString(
+                "Without an output folder, the recording is written to a temporary file that is deleted once the upload succeeds, and kept if it fails.",
+                comment: "Information panel API output without folder explanation"
+            ))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+
+            Text(NSLocalizedString(
                 "The address may contain a secret: it is kept in the macOS Keychain, never in preferences, a preset or a log. It must start with https.",
                 comment: "Information panel API output Keychain explanation"
             ))
