@@ -262,6 +262,20 @@ struct ContentView: View {
                     .disabled(model.isBusy)
                 }
             }
+
+            settingRow(icon: nil, title: NSLocalizedString("API output", comment: "API output row title")) {
+                TextField(
+                    NSLocalizedString(
+                        "Paste the reception URL",
+                        comment: "API output placeholder"
+                    ),
+                    text: $model.apiOutputURLText
+                )
+                .textFieldStyle(.roundedBorder)
+                .frame(maxWidth: .infinity)
+                .disabled(model.isBusy)
+                .accessibilityIdentifier("apiOutputField")
+            }
         }
         .padding(.vertical, 8)
     }
@@ -359,27 +373,81 @@ struct ContentView: View {
     }
 
     private func outputCard(_ url: URL) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(NSLocalizedString("Last recorded file", comment: "Last output file title"))
-                    .font(.callout.weight(.semibold))
-                Text(url.lastPathComponent)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .textSelection(.enabled)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(NSLocalizedString("Last recorded file", comment: "Last output file title"))
+                        .font(.callout.weight(.semibold))
+                    Text(url.lastPathComponent)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+                }
+                Spacer()
+                Button(NSLocalizedString("Show in Finder", comment: "Reveal last file button")) {
+                    model.revealLastOutput()
+                }
+                .controlSize(.small)
             }
-            Spacer()
-            Button(NSLocalizedString("Show in Finder", comment: "Reveal last file button")) {
-                model.revealLastOutput()
-            }
-            .controlSize(.small)
+
+            uploadStatusRow
         }
         .padding(12)
         .background(cardBackground)
+    }
+
+    /// Sortie API : progression, succès ou échec avec réessai. Le fichier
+    /// local est déjà écrit et n'est jamais retiré de la carte.
+    @ViewBuilder
+    private var uploadStatusRow: some View {
+        switch model.uploadState {
+        case .idle:
+            EmptyView()
+        case let .uploading(progress):
+            HStack(spacing: 8) {
+                ProgressView(value: progress)
+                    .frame(maxWidth: 240)
+                Text(NSLocalizedString("Sending…", comment: "API upload in progress"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text(progress, format: .percent.precision(.fractionLength(0)))
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+        case .succeeded:
+            Label(
+                NSLocalizedString("Sent", comment: "API upload succeeded"),
+                systemImage: "checkmark.circle.fill"
+            )
+            .font(.caption)
+            .foregroundStyle(.green)
+        case let .failed(error):
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(error.message)
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(NSLocalizedString(
+                        "The local file was kept.",
+                        comment: "API upload failure keeps local file"
+                    ))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                Button(NSLocalizedString("Retry", comment: "API upload retry button")) {
+                    model.retryRemoteUpload()
+                }
+                .controlSize(.small)
+            }
+        }
     }
 
     private var footer: some View {

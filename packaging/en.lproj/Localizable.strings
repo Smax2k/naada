@@ -147,3 +147,22 @@
 "Microphone access is requested only when a microphone is selected, and only after you click Record. macOS may also ask for permission to record system audio. No images are captured, sound stays audible, and no capture starts before your click." = "Microphone access is requested only when a microphone is selected, and only after you click Record. macOS may also ask for permission to record system audio. No images are captured, sound stays audible, and no capture starts before your click.";
 "The meter follows the sound written to the MP3 file while recording." = "The meter follows the sound written to the MP3 file while recording.";
 "Connecting to the audio sources…" = "Connecting to the audio sources…";
+
+/* API output */
+"API output" = "API output";
+"Paste the reception URL" = "Paste the reception URL";
+"Sending…" = "Sending…";
+"Sent" = "Sent";
+"Retry" = "Retry";
+"The local file was kept." = "The local file was kept.";
+"No reception URL is set." = "No reception URL is set.";
+"Invalid reception URL." = "Invalid reception URL.";
+"The reception URL must use https." = "The reception URL must use https.";
+"The reception URL has no host." = "The reception URL has no host.";
+"The server did not return a valid response." = "The server did not return a valid response.";
+"This link is unknown or was revoked." = "This link is unknown or was revoked.";
+"The file is too large for the server (100 MB limit)." = "The file is too large for the server (100 MB limit).";
+"The server refused this file format." = "The server refused this file format.";
+"The server answered with an unexpected status (%ld)." = "The server answered with an unexpected status (%ld).";
+"The upload could not be completed." = "The upload could not be completed.";
+"The reception URL could not be saved in the Keychain." = "The reception URL could not be saved in the Keychain.";
