@@ -147,3 +147,22 @@
 "Microphone access is requested only when a microphone is selected, and only after you click Record. macOS may also ask for permission to record system audio. No images are captured, sound stays audible, and no capture starts before your click." = "L'accès au microphone n'est demandé que si un microphone est choisi, et seulement après votre clic sur Enregistrer. macOS peut aussi demander l'autorisation d'enregistrer l'audio du système. Aucune image n'est capturée, le son reste audible et aucune capture ne démarre avant votre clic.";
 "The meter follows the sound written to the MP3 file while recording." = "La jauge suit le son écrit dans le fichier MP3 pendant l'enregistrement.";
 "Connecting to the audio sources…" = "Connexion aux sources audio…";
+
+/* Sortie API */
+"API output" = "Sortie API";
+"Paste the reception URL" = "Collez l'URL de réception";
+"Sending…" = "Envoi…";
+"Sent" = "Envoyé";
+"Retry" = "Réessayer";
+"The local file was kept." = "Le fichier local a été conservé.";
+"No reception URL is set." = "Aucune URL de réception n'est définie.";
+"Invalid reception URL." = "URL de réception invalide.";
+"The reception URL must use https." = "L'URL de réception doit utiliser https.";
+"The reception URL has no host." = "L'URL de réception n'a pas d'hôte.";
+"The server did not return a valid response." = "Le serveur n'a pas renvoyé de réponse valide.";
+"This link is unknown or was revoked." = "Ce lien est inconnu ou a été révoqué.";
+"The file is too large for the server (100 MB limit)." = "Le fichier est trop lourd pour le serveur (limite 100 Mo).";
+"The server refused this file format." = "Le serveur a refusé ce format de fichier.";
+"The server answered with an unexpected status (%ld)." = "Le serveur a répondu avec un statut inattendu (%ld).";
+"The upload could not be completed." = "L'envoi n'a pas pu aboutir.";
+"The reception URL could not be saved in the Keychain." = "L'URL de réception n'a pas pu être enregistrée dans le Trousseau.";

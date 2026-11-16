@@ -120,8 +120,8 @@ caractères **et** en octets UTF-8 pour rester sous la limite APFS.
 
 `vendor/shine` contient la source de Shine (savonet/shine, commit indiqué dans
 `vendor/shine/COMMIT`) et sa licence LGPL-2. Le code est compilé dans la cible
-`CShine`, liée statiquement. Aucun binaire Homebrew, aucun appel réseau,
-aucune dépendance externe à l'exécution.
+`CShine`, liée statiquement. Aucun binaire Homebrew, aucune dépendance externe
+à l'exécution.
 
 `MP3FileWriter` :
 
@@ -132,6 +132,20 @@ aucune dépendance externe à l'exécution.
   ferme le fichier ;
 - est protégé par un verrou, car les échantillons arrivent sur une file audio et
   l'arrêt vient du fil principal.
+
+## Sortie API (facultative)
+
+L'URL de réception est saisie dans la fenêtre et conservée dans le Trousseau
+(mot de passe générique, compte `reception-url`), jamais dans `UserDefaults` ni
+dans un preset ; elle n'est jamais journalisée. Vide, la fonction est inactive.
+
+Après la finalisation du MP3, le fichier local reste la copie de référence et
+les octets sont envoyés par `URLSession.upload(for:fromFile:)` — jamais chargés
+en mémoire — en `PUT`, avec `Content-Type: audio/mpeg`, `X-Naada-Title`,
+`X-Naada-Filename` (UTF-8 percent-encodé, NFC) et `X-Naada-Duration`. Seul
+`201` vaut succès ; `404`, `413`, `415` et tout autre statut deviennent des
+erreurs typées, avec réessai dans la carte du fichier. Un échec ne touche jamais
+au fichier local. Pas de reprise d'envoi interrompu, pas de multipart.
 
 ## Limites connues
 
@@ -157,7 +171,7 @@ aucune dépendance externe à l'exécution.
 - Le libellé exact de l'invite d'autorisation audio, son refus, la reprise, la
   continuité du son et le contenu réellement capturé n'ont pas été observés :
   aucun lancement ni capture n'ont été faits par l'agent.
-- Pas de reprise, pause, édition, tags ID3, planification ni envoi réseau.
+- Pas de reprise d'envoi interrompu, pause, édition, tags ID3 ni planification.
 
 ## Autorisation audio seule : constat du 12 novembre 2026
 

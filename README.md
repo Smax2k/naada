@@ -33,9 +33,10 @@ dialog appears before you click **Record**.
   the click on **Record**. Application-only recordings never ask for it.
 
 The app declares a single entitlement, `com.apple.security.device.audio-input`,
-required for the microphone under the hardened runtime. It has no network
-access, no account and no telemetry; files are written only to the folder you
-choose.
+required for the microphone under the hardened runtime. It has no account and
+no telemetry; files are written only to the folder you choose. The only network
+request is the optional API output you configure yourself, and it sends nothing
+but the finished MP3 to that one address.
 
 ## Language
 
@@ -98,7 +99,9 @@ recorded in [`docs/NOTARISATION.md`](docs/NOTARISATION.md).
 1. Choose an **application**, a **microphone**, or both.
 2. Choose the **output folder** (`Choose…`). The last folder is remembered.
 3. Adjust the **session title** (it defaults to the application name).
-4. Click **Record**, then **Stop**.
+4. Paste an **API output** URL if each finished MP3 should also be sent there
+   (`PUT`); leave the field empty to disable it.
+5. Click **Record**, then **Stop**.
 
 Presets keep a source, a title and a folder together for repeat sessions.
 
@@ -124,6 +127,23 @@ Name: `YYYY MM DD <session title>.mp3`
   encoder compiled into the app.
 - No ID3 tag is written: the file name carries the date and the session title.
 
+## API output
+
+Optional. Leave the field empty to disable it; with an address set, each
+finalized MP3 is also sent there — the file always stays in the output folder,
+and a failed upload never removes or moves it.
+
+- `PUT` the address you paste, with the MP3 bytes streamed from disk as the
+  body, `Content-Type: audio/mpeg`, and `X-Naada-Title`, `X-Naada-Filename`
+  (percent-encoded UTF-8) and `X-Naada-Duration` (whole seconds, when known).
+- Only `https` is accepted, with a host; `http` is allowed for `localhost` and
+  `127.0.0.1` tests.
+- The address may contain a token, so it is kept in the macOS Keychain as a
+  generic password — never in preferences or in a preset, and never logged.
+- `201` means sent; `404` is an unknown or revoked link, `413` a file over
+  100 MB, `415` a refused format, and any other answer or a network failure
+  shows a **Retry** button. The local file is untouched.
+
 ## Tests
 
 ```bash
@@ -132,12 +152,14 @@ Name: `YYYY MM DD <session title>.mp3`
 ```
 
 The tests cover file naming and collisions without overwriting, preservation of
-an existing file's bytes, the simulated state machine and its frozen timer, and
-encoding a synthetic PCM buffer to MP3 that is then decoded back by Core Audio —
-all without any real capture. `check.sh` additionally verifies the static audio
-path (no screen capture, private tap, audio authorization strings, minimum
-macOS 14.2), the localization parities, the Developer ID signature and the
-compiled icon; it needs the signing certificate.
+an existing file's bytes, the simulated state machine and its frozen timer, the
+API output contract (URL validation, `PUT` headers, status mapping, and the
+Keychain-backed setting through a fake store), and encoding a synthetic PCM
+buffer to MP3 that is then decoded back by Core Audio — all without any real
+capture. `check.sh` additionally verifies the static audio path (no screen
+capture, private tap, audio authorization strings, minimum macOS 14.2), the
+localization parities, the Developer ID signature and the compiled icon; it
+needs the signing certificate.
 
 ## Release
 
@@ -158,8 +180,8 @@ release has been through it.
 
 | Path | Content |
 |---|---|
-| `Sources/Naada` | SwiftUI app: window, capture engine, catalogues. |
-| `Sources/NaadaCore` | Pure, tested logic: naming, exclusive creation, clock, MP3 writer, PCM mix. |
+| `Sources/Naada` | SwiftUI app: window, capture engine, catalogues, upload service. |
+| `Sources/NaadaCore` | Pure, tested logic: naming, exclusive creation, clock, MP3 writer, PCM mix, API output contract. |
 | `Sources/CShine` | The Shine MP3 encoder, compiled statically. |
 | `Tests/NaadaCoreTests` | Unit tests, no device and no capture. |
 | `packaging` | `Info.plist`, entitlements, icon, `en`/`fr` localization tables. |
@@ -175,8 +197,8 @@ release has been through it.
 
 ## Out of scope
 
-Scheduling, audio editing, publishing, network, accounts, synchronization.
-Naada records, and stops there.
+Scheduling, audio editing, publishing to other services, accounts,
+synchronization. Beyond the optional API output, Naada does not go online.
 
 ## License
 

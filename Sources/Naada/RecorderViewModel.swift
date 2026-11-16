@@ -42,6 +42,15 @@ final class RecorderViewModel: ObservableObject {
             settings.sessionTitle = sessionTitle
         }
     }
+    /// URL de réception de la sortie API. Vide veut dire désactivé ; le texte
+    /// complet, qui contient un jeton, n'est écrit que dans le Trousseau.
+    @Published var apiOutputURLText: String = "" {
+        didSet {
+            guard !isRestoringSettings else { return }
+            persistApiOutputURL()
+        }
+    }
+    @Published private(set) var uploadState: UploadState = .idle
     @Published var outputFolder: URL? {
         didSet {
             if let outputFolder {
@@ -62,10 +71,17 @@ final class RecorderViewModel: ObservableObject {
 
     private let settings: SessionSettingsStore
     private let presetStore: RecordingPresetStore
+    private let apiOutputStore: RemoteUploadSettingsStore
+    private let uploadService: RemoteUploadService
     private var isRestoringSettings = false
     private var ticker: Timer?
     private var engine: AudioCaptureEngine?
     private var sessionToken: UUID?
+    private var uploadTask: Task<Void, Never>?
+    private var uploadToken: UUID?
+    /// Durée de la dernière capture finalisée, en secondes entières, pour
+    /// l'en-tête `X-Naada-Duration`. Absente si la durée n'est pas connue.
+    private var lastRecordingDuration: Int?
     private var lastSuggestedTitle = ""
     private var workspaceObservers: [NSObjectProtocol] = []
     /// Vrai dès le premier buffer non vide : la phase « enregistrement » ne
@@ -82,10 +98,14 @@ final class RecorderViewModel: ObservableObject {
     init(
         settings: SessionSettingsStore = SessionSettingsStore(),
         presetStore: RecordingPresetStore = RecordingPresetStore(),
+        apiOutputStore: RemoteUploadSettingsStore = RemoteUploadSettingsStore(),
+        uploadService: RemoteUploadService = RemoteUploadService(),
         observesWorkspace: Bool = true
     ) {
         self.settings = settings
         self.presetStore = presetStore
+        self.apiOutputStore = apiOutputStore
+        self.uploadService = uploadService
         restoreOutputFolder()
 
         // La source et le titre restaurés sont posés avant la première liste
@@ -96,6 +116,7 @@ final class RecorderViewModel: ObservableObject {
         selectedApplicationID = restored.rememberedSource
         selectedMicrophone = restored.microphone
         sessionTitle = restored.title
+        apiOutputURLText = (try? apiOutputStore.loadURLText()) ?? ""
         refreshApplications()
         refreshMicrophones()
         isRestoringSettings = false
@@ -112,6 +133,7 @@ final class RecorderViewModel: ObservableObject {
     deinit {
         ticker?.invalidate()
         waitingForAudioTask?.cancel()
+        uploadTask?.cancel()
         for observer in workspaceObservers {
             NSWorkspace.shared.notificationCenter.removeObserver(observer)
         }
@@ -379,6 +401,11 @@ final class RecorderViewModel: ObservableObject {
 
         errorMessage = nil
         lastOutputURL = nil
+        lastRecordingDuration = nil
+        uploadTask?.cancel()
+        uploadTask = nil
+        uploadToken = nil
+        uploadState = .idle
         hasReceivedAudio = false
         waitingWarningMessage = nil
         waitingForAudioTask?.cancel()
@@ -508,6 +535,10 @@ final class RecorderViewModel: ObservableObject {
         // dernière mesure pendant la finalisation, ni après un arrêt en erreur.
         resetAudioLevel()
         let token = sessionToken
+        let capturedSeconds = session.elapsed(at: Date.timeIntervalSinceReferenceDate)
+        lastRecordingDuration = capturedSeconds > 0
+            ? Int(capturedSeconds.rounded())
+            : nil
         session.stopRequested(at: Date.timeIntervalSinceReferenceDate)
         resetWaitingForAudio()
         now = Date()
@@ -531,6 +562,13 @@ final class RecorderViewModel: ObservableObject {
                         warning
                     )
                 }
+
+                // L'envoi s'ajoute après la finalisation : le fichier local
+                // existe déjà et n'est jamais mis en jeu par la sortie API.
+                self.startRemoteUpload(
+                    fileURL: result.url,
+                    durationSeconds: self.lastRecordingDuration
+                )
             } catch {
                 self.engine = nil
                 if sessionToken == token {
@@ -548,6 +586,100 @@ final class RecorderViewModel: ObservableObject {
     func revealLastOutput() {
         guard let lastOutputURL else { return }
         NSWorkspace.shared.activateFileViewerSelecting([lastOutputURL])
+    }
+
+    // MARK: - Sortie API
+
+    /// Relance l'envoi du dernier fichier, avec l'URL actuellement affichée :
+    /// corriger l'adresse puis réessayer fait donc ce qu'on attend.
+    func retryRemoteUpload() {
+        guard let lastOutputURL else { return }
+        startRemoteUpload(
+            fileURL: lastOutputURL,
+            durationSeconds: lastRecordingDuration
+        )
+    }
+
+    private func startRemoteUpload(fileURL: URL, durationSeconds: Int?) {
+        uploadTask?.cancel()
+        uploadTask = nil
+        uploadToken = nil
+
+        let raw = apiOutputURLText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else {
+            uploadState = .idle
+            return
+        }
+
+        let endpoint: URL
+        do {
+            endpoint = try RemoteUploadEndpoint.validate(raw)
+        } catch let error as RemoteUploadError {
+            uploadState = .failed(error)
+            return
+        } catch {
+            uploadState = .failed(.malformedURL)
+            return
+        }
+
+        let request = RemoteUploadRequest(
+            endpoint: endpoint,
+            title: sessionTitle,
+            fileName: fileURL.lastPathComponent,
+            durationSeconds: durationSeconds,
+            fileURL: fileURL
+        )
+
+        let token = UUID()
+        uploadToken = token
+        uploadState = .progress(0)
+
+        let service = uploadService
+        // `RecorderViewModel` est isolé sur l'acteur principal, donc Sendable :
+        // la progression peut le rejoindre sans capturer une variable faible
+        // dans une fermeture concurrente.
+        let model = self
+        uploadTask = Task { @MainActor [weak self] in
+            do {
+                try await service.upload(request) { fraction in
+                    Task { @MainActor in
+                        model.receiveUploadProgress(fraction, token: token)
+                    }
+                }
+                guard let self, self.uploadToken == token else { return }
+                self.uploadToken = nil
+                self.uploadTask = nil
+                self.uploadState = .succeeded
+            } catch is CancellationError {
+                // Envoi annulé volontairement : aucun échec à afficher.
+            } catch let error as RemoteUploadError {
+                guard let self, self.uploadToken == token else { return }
+                self.uploadToken = nil
+                self.uploadTask = nil
+                self.uploadState = .failed(error)
+            } catch {
+                guard let self, self.uploadToken == token else { return }
+                self.uploadToken = nil
+                self.uploadTask = nil
+                self.uploadState = .failed(.transport)
+            }
+        }
+    }
+
+    private func receiveUploadProgress(_ fraction: Double, token: UUID) {
+        guard uploadToken == token else { return }
+        uploadState = .progress(fraction)
+    }
+
+    private func persistApiOutputURL() {
+        do {
+            try apiOutputStore.saveURLText(apiOutputURLText)
+        } catch {
+            errorMessage = NSLocalizedString(
+                "The reception URL could not be saved in the Keychain.",
+                comment: "API output Keychain save failure"
+            )
+        }
     }
 
     // MARK: - Private
