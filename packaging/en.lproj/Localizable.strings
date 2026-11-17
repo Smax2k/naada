@@ -77,14 +77,14 @@
 "Delete “%@”?" = "Delete “%@”?";
 "Delete" = "Delete";
 "Cancel" = "Cancel";
-"The preset will be removed. Current settings and folder stay unchanged." = "The preset will be removed. Current settings and folder stay unchanged.";
-"Source, title and folder in one click." = "Source, title and folder in one click.";
+"The preset and its API output will be removed. Current settings stay unchanged." = "The preset and its API output will be removed. Current settings stay unchanged.";
+"Source, title, folder and API output in one click." = "Source, title, folder and API output in one click.";
 "Close presets" = "Close presets";
 "No saved presets" = "No saved presets";
-"Your current source, title and folder stay unchanged. Create a first preset below." = "Your current source, title and folder stay unchanged. Create a first preset below.";
+"Your current source, title, folder and API output stay unchanged. Create a first preset below." = "Your current source, title, folder and API output stay unchanged. Create a first preset below.";
 "Untitled" = "Untitled";
 "Apply" = "Apply";
-"Replace the source, title and folder with this preset" = "Replace the source, title and folder with this preset";
+"Replace the source, title, folder and API output with this preset" = "Replace the source, title, folder and API output with this preset";
 "Rename" = "Rename";
 "Update from current configuration" = "Update from current configuration";
 "Delete…" = "Delete…";
@@ -97,6 +97,8 @@
 "Create" = "Create";
 "Choose a source application first, outside recording." = "Choose a source application first, outside recording.";
 "Current folder kept" = "Current folder kept";
+"Current API output kept" = "Current API output kept";
+"API output: %@" = "API output: %@";
 
 "Ready" = "Ready";
 "Preparing" = "Preparing";
@@ -151,7 +153,7 @@
 "Microphone “%@”" = "Microphone “%@”";
 "No audio has arrived from microphone “%@” yet. Check that it is not muted and that macOS input is working." = "No audio has arrived from microphone “%@” yet. Check that it is not muted and that macOS input is working.";
 "No source" = "No source";
-"The preset remembers the selected application, microphone, title and folder shown in the main window." = "The preset remembers the selected application, microphone, title and folder shown in the main window.";
+"The preset remembers the selected application, microphone, title, folder and API output shown in the main window." = "The preset remembers the selected application, microphone, title, folder and API output shown in the main window.";
 "Choose an application or a microphone first, outside recording." = "Choose an application or a microphone first, outside recording.";
 
 "Audio only · no images · no automatic start." = "Audio only · no images · no automatic start.";
@@ -177,6 +179,11 @@
 "The server answered with an unexpected status (%ld)." = "The server answered with an unexpected status (%ld).";
 "The upload could not be completed." = "The upload could not be completed.";
 "The reception URL could not be saved in the Keychain." = "The reception URL could not be saved in the Keychain.";
+"The API output could not be saved in the Keychain, so the preset was not created." = "The API output could not be saved in the Keychain, so the preset was not created.";
+"The preset's API output could not be found in the Keychain. The current API output is kept." = "The preset's API output could not be found in the Keychain. The current API output is kept.";
+"The preset's API output could not be read from the Keychain. The current API output is kept." = "The preset's API output could not be read from the Keychain. The current API output is kept.";
+"The preset's API output could not be saved in the Keychain. The preset was not updated." = "The preset's API output could not be saved in the Keychain. The preset was not updated.";
+"The preset's API output could not be removed from the Keychain, so the preset was kept." = "The preset's API output could not be removed from the Keychain, so the preset was kept.";
 
 /* Information panel */
 "Information" = "Information";

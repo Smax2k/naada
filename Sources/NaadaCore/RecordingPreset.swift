@@ -1,12 +1,16 @@
 import Foundation
 
-/// Configuration nommée d'une session : source durable, microphone, titre et
-/// dossier.
+/// Configuration nommée d'une session : source durable, microphone, titre,
+/// dossier et sortie API.
 ///
 /// La source est une identité `RememberedSource` (bundle + nom), jamais un
 /// PID : un preset retrouve la même application après un redémarrage, et
 /// reste applicable lorsqu'elle est fermée. L'application et le microphone
 /// sont facultatifs : un preset peut ne capturer que l'un des deux.
+///
+/// La sortie API n'est pas portée ici : l'URL de réception peut contenir un
+/// jeton, elle reste dans le Trousseau. Le preset ne garde que
+/// `hasAPIOutput`, assez pour savoir s'il doit la relire.
 public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
     public var id: UUID
     public var name: String
@@ -14,6 +18,9 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
     public var microphone: MicrophoneChoice
     public var title: String
     public var folderPath: String?
+    /// Vrai quand un élément Trousseau, au compte `preset-<id>`, porte l'URL
+    /// de réception de ce preset. Jamais l'URL elle-même.
+    public var hasAPIOutput: Bool
 
     public init(
         id: UUID = UUID(),
@@ -21,7 +28,8 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
         source: RememberedSource? = nil,
         microphone: MicrophoneChoice = .none,
         title: String,
-        folderPath: String? = nil
+        folderPath: String? = nil,
+        hasAPIOutput: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -29,6 +37,7 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
         self.microphone = microphone
         self.title = title
         self.folderPath = folderPath
+        self.hasAPIOutput = hasAPIOutput
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -38,12 +47,13 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
         case microphone
         case title
         case folderPath
+        case hasAPIOutput
     }
 
-    /// Décodage tolérant : un preset écrit avant l'ajout du microphone, ou
-    /// avant que la source ne devienne facultative, reste lisible. Les clés
-    /// absentes prennent leur valeur par défaut au lieu de faire échouer toute
-    /// la liste.
+    /// Décodage tolérant : un preset écrit avant l'ajout du microphone, de la
+    /// sortie API, ou avant que la source ne devienne facultative, reste
+    /// lisible. Les clés absentes prennent leur valeur par défaut au lieu de
+    /// faire échouer toute la liste.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
@@ -52,6 +62,23 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
         self.microphone = try container.decodeIfPresent(MicrophoneChoice.self, forKey: .microphone) ?? .none
         self.title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
         self.folderPath = try container.decodeIfPresent(String.self, forKey: .folderPath)
+        self.hasAPIOutput = try container.decodeIfPresent(Bool.self, forKey: .hasAPIOutput) ?? false
+    }
+
+    /// `hasAPIOutput` n'est écrit que lorsqu'il est vrai : un preset qui ne
+    /// porte pas de sortie API garde exactement le JSON des versions
+    /// antérieures.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encodeIfPresent(source, forKey: .source)
+        try container.encode(microphone, forKey: .microphone)
+        try container.encode(title, forKey: .title)
+        try container.encodeIfPresent(folderPath, forKey: .folderPath)
+        if hasAPIOutput {
+            try container.encode(true, forKey: .hasAPIOutput)
+        }
     }
 
     /// Les réglages visibles auxquels un preset s'applique.
@@ -83,6 +110,9 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
 }
 
 /// Réglages courants d'une session, indépendants de l'interface.
+///
+/// La sortie API courante n'y figure pas : c'est un secret de Trousseau, tenu
+/// par `RemoteUploadSettingsStore`, et jamais une valeur de preset.
 public struct RecordingConfiguration: Equatable, Sendable {
     public var source: RememberedSource?
     public var microphone: MicrophoneChoice
@@ -103,6 +133,9 @@ public struct RecordingConfiguration: Equatable, Sendable {
 }
 
 /// Persiste les presets nommés dans une clé propre.
+///
+/// Seuls les réglages non secrets sont écrits ici ; l'URL de réception d'un
+/// preset reste au Trousseau, sous `PresetAPIOutput.account(for:)`.
 ///
 /// La clé historique `naada.outputFolderPath` reste la propriété du dossier de
 /// sortie courant : ce magasin ne la lit ni ne la réécrit. Une première

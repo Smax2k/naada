@@ -376,4 +376,327 @@ final class RecordingPresetTests: XCTestCase {
         XCTAssertEqual(applied.source, chrome)
         XCTAssertEqual(applied.microphone, .none, "le microphone du preset remplace toujours le courant")
     }
+
+    // MARK: - Sortie API des presets (faux Trousseau)
+
+    private var apiURL: String {
+        "https://example.invalid/api/audios/ingest/naada-preset-test-token"
+    }
+
+    private var apiToken: String {
+        "naada-preset-test-token"
+    }
+
+    private func makeLibrary(
+        secrets: FakePresetSecretStore
+    ) -> RecordingPresetLibrary {
+        RecordingPresetLibrary(
+            presetStore: RecordingPresetStore(defaults: defaults),
+            apiOutputs: PresetAPIOutputStore(secrets: secrets)
+        )
+    }
+
+    func testCreateStoresAPIOutputInKeychainAndOnlyAFlagInTheJSON() throws {
+        let secrets = FakePresetSecretStore()
+        let library = makeLibrary(secrets: secrets)
+
+        let created = try XCTUnwrap(
+            library.create(
+                name: "Envoi",
+                source: RememberedSource(bundleIdentifier: "com.apple.Safari", name: "Safari"),
+                title: "Titre",
+                folderPath: "/tmp/naada-preset-envoi",
+                apiOutputURLText: "  \(apiURL)\n"
+            )
+        )
+
+        XCTAssertTrue(created.hasAPIOutput)
+        XCTAssertEqual(
+            secrets.values[PresetAPIOutput.account(for: created.id)],
+            apiURL
+        )
+        XCTAssertEqual(
+            PresetAPIOutput.account(for: created.id),
+            "preset-\(created.id.uuidString.lowercased())"
+        )
+        XCTAssertEqual(
+            try secrets.secret(for: RemoteUploadSettingsStore.account),
+            nil,
+            "la création d'un preset ne doit pas toucher la sortie API courante"
+        )
+
+        let json = String(
+            data: try XCTUnwrap(defaults.data(forKey: RecordingPresetStore.presetsKey)),
+            encoding: .utf8
+        ) ?? ""
+        XCTAssertTrue(json.contains("hasAPIOutput"))
+        XCTAssertFalse(json.contains(apiURL), "le JSON du preset ne doit jamais porter l'URL")
+        XCTAssertFalse(json.contains(apiToken), "le JSON du preset ne doit jamais porter le jeton")
+        XCTAssertFalse(json.contains("example.invalid"), "le JSON du preset ne doit jamais porter l'hôte")
+    }
+
+    func testCreateWithoutAPIOutputLeavesTheFlagFalseAndTheKeychainEmpty() throws {
+        let secrets = FakePresetSecretStore()
+        let library = makeLibrary(secrets: secrets)
+
+        let created = try XCTUnwrap(
+            library.create(
+                name: "Sans envoi",
+                source: RememberedSource(bundleIdentifier: "com.apple.Safari", name: "Safari"),
+                title: "Titre",
+                folderPath: nil,
+                apiOutputURLText: "   "
+            )
+        )
+
+        XCTAssertFalse(created.hasAPIOutput)
+        XCTAssertTrue(secrets.values.isEmpty)
+
+        let json = String(
+            data: try XCTUnwrap(defaults.data(forKey: RecordingPresetStore.presetsKey)),
+            encoding: .utf8
+        ) ?? ""
+        XCTAssertFalse(json.contains("hasAPIOutput"), "un preset sans sortie API garde le JSON antérieur")
+    }
+
+    func testCreateWithInvalidAPIOutputDoesNotStoreASecret() throws {
+        let secrets = FakePresetSecretStore()
+        let library = makeLibrary(secrets: secrets)
+
+        let created = try XCTUnwrap(
+            library.create(
+                name: "URL invalide",
+                source: RememberedSource(bundleIdentifier: "com.apple.Safari", name: "Safari"),
+                title: "Titre",
+                folderPath: nil,
+                apiOutputURLText: "http://example.invalid/api/audios/ingest/naada-preset-test-token"
+            )
+        )
+
+        XCTAssertFalse(created.hasAPIOutput)
+        XCTAssertTrue(secrets.values.isEmpty)
+        XCTAssertEqual(library.load().map(\.id), [created.id])
+    }
+
+    func testKeychainWriteFailureDoesNotCreateAPreset() {
+        let secrets = FakePresetSecretStore()
+        secrets.writeFailure = SecretStoreError(status: -34018)
+        let library = makeLibrary(secrets: secrets)
+
+        XCTAssertThrowsError(
+            try library.create(
+                name: "Envoi",
+                source: RememberedSource(bundleIdentifier: "com.apple.Safari", name: "Safari"),
+                title: "Titre",
+                folderPath: nil,
+                apiOutputURLText: apiURL
+            )
+        ) { error in
+            XCTAssertEqual(error as? PresetAPIOutputFailure, .keychain)
+        }
+        XCTAssertTrue(library.load().isEmpty, "aucun preset ne doit prétendre contenir une sortie API")
+        XCTAssertTrue(secrets.values.isEmpty)
+    }
+
+    func testApplicationReadsTheAPIOutputFromTheKeychain() throws {
+        let secrets = FakePresetSecretStore()
+        let library = makeLibrary(secrets: secrets)
+        let preset = try XCTUnwrap(
+            library.create(
+                name: "Envoi",
+                source: RememberedSource(bundleIdentifier: "com.apple.Safari", name: "Safari"),
+                title: "Titre du preset",
+                folderPath: nil,
+                apiOutputURLText: apiURL
+            )
+        )
+
+        let application = library.application(
+            of: preset,
+            to: RecordingConfiguration(
+                source: RememberedSource(bundleIdentifier: "com.google.Chrome", name: "Google Chrome"),
+                title: "Ancien titre",
+                folderPath: "/tmp/naada-dossier-courant"
+            )
+        )
+
+        XCTAssertEqual(application.configuration.title, "Titre du preset")
+        XCTAssertEqual(application.apiOutputURLText, apiURL)
+        XCTAssertNil(application.apiOutputFailure)
+        XCTAssertEqual(application.configuration.folderPath, "/tmp/naada-dossier-courant")
+    }
+
+    func testApplicationWithoutAPIOutputKeepsTheCurrentOne() throws {
+        let secrets = FakePresetSecretStore()
+        let library = makeLibrary(secrets: secrets)
+        let preset = try XCTUnwrap(
+            library.create(
+                name: "Sans envoi",
+                source: RememberedSource(bundleIdentifier: "com.apple.Safari", name: "Safari"),
+                title: "Titre",
+                folderPath: nil,
+                apiOutputURLText: ""
+            )
+        )
+
+        let application = library.application(of: preset, to: RecordingConfiguration())
+
+        XCTAssertNil(
+            application.apiOutputURLText,
+            "un preset sans sortie API ne remplace jamais la sortie API courante"
+        )
+        XCTAssertNil(application.apiOutputFailure)
+    }
+
+    func testApplicationWithMissingSecretKeepsTheCurrentOneAndReports() throws {
+        let secrets = FakePresetSecretStore()
+        let library = makeLibrary(secrets: secrets)
+        let preset = try XCTUnwrap(
+            library.create(
+                name: "Envoi",
+                source: RememberedSource(bundleIdentifier: "com.apple.Safari", name: "Safari"),
+                title: "Titre",
+                folderPath: nil,
+                apiOutputURLText: apiURL
+            )
+        )
+        secrets.values[PresetAPIOutput.account(for: preset.id)] = nil
+
+        let application = library.application(of: preset, to: RecordingConfiguration())
+
+        XCTAssertNil(application.apiOutputURLText)
+        XCTAssertEqual(application.apiOutputFailure, .missing)
+    }
+
+    func testApplicationWithUnreadableKeychainReportsWithoutURL() throws {
+        let secrets = FakePresetSecretStore()
+        let library = makeLibrary(secrets: secrets)
+        let preset = try XCTUnwrap(
+            library.create(
+                name: "Envoi",
+                source: RememberedSource(bundleIdentifier: "com.apple.Safari", name: "Safari"),
+                title: "Titre",
+                folderPath: nil,
+                apiOutputURLText: apiURL
+            )
+        )
+        secrets.readFailure = SecretStoreError(status: -34018)
+
+        let application = library.application(of: preset, to: RecordingConfiguration())
+
+        XCTAssertNil(application.apiOutputURLText)
+        XCTAssertEqual(application.apiOutputFailure, .keychain)
+    }
+
+    func testUpdateAlignsTheKeychainWithTheCurrentAPIOutput() throws {
+        let secrets = FakePresetSecretStore()
+        let library = makeLibrary(secrets: secrets)
+        var preset = try XCTUnwrap(
+            library.create(
+                name: "À modifier",
+                source: RememberedSource(bundleIdentifier: "com.apple.Safari", name: "Safari"),
+                title: "Titre",
+                folderPath: nil,
+                apiOutputURLText: ""
+            )
+        )
+
+        preset.hasAPIOutput = false
+        let withOutput = try XCTUnwrap(
+            try library.update(preset, apiOutputURLText: apiURL)
+        )
+        XCTAssertTrue(withOutput.hasAPIOutput)
+        XCTAssertEqual(secrets.values[PresetAPIOutput.account(for: preset.id)], apiURL)
+
+        let withoutOutput = try XCTUnwrap(
+            try library.update(withOutput, apiOutputURLText: "   ")
+        )
+        XCTAssertFalse(withoutOutput.hasAPIOutput)
+        XCTAssertNil(secrets.values[PresetAPIOutput.account(for: preset.id)])
+    }
+
+    func testDeleteRemovesThePresetAndItsKeychainEntry() throws {
+        let secrets = FakePresetSecretStore()
+        let library = makeLibrary(secrets: secrets)
+        let preset = try XCTUnwrap(
+            library.create(
+                name: "Envoi",
+                source: RememberedSource(bundleIdentifier: "com.apple.Safari", name: "Safari"),
+                title: "Titre",
+                folderPath: nil,
+                apiOutputURLText: apiURL
+            )
+        )
+
+        XCTAssertTrue(try library.delete(id: preset.id))
+
+        XCTAssertTrue(library.load().isEmpty)
+        XCTAssertNil(secrets.values[PresetAPIOutput.account(for: preset.id)])
+    }
+
+    func testRenameLeavesTheAPIOutputKeychainEntryUntouched() throws {
+        let secrets = FakePresetSecretStore()
+        let library = makeLibrary(secrets: secrets)
+        let preset = try XCTUnwrap(
+            library.create(
+                name: "Ancien nom",
+                source: RememberedSource(bundleIdentifier: "com.apple.Safari", name: "Safari"),
+                title: "Titre",
+                folderPath: nil,
+                apiOutputURLText: apiURL
+            )
+        )
+
+        let renamed = try XCTUnwrap(library.rename(id: preset.id, to: "Nouveau nom"))
+
+        XCTAssertEqual(renamed.name, "Nouveau nom")
+        XCTAssertTrue(renamed.hasAPIOutput)
+        XCTAssertEqual(secrets.values[PresetAPIOutput.account(for: preset.id)], apiURL)
+        XCTAssertEqual(library.apiOutputHosts()[preset.id], "example.invalid")
+    }
+
+    func testLegacyPresetWithoutAPIOutputDecodesFalseAndReencodesUnchanged() throws {
+        let id = UUID()
+        let json = """
+        [{"id":"\(id.uuidString)","name":"Ancien preset","title":"Titre ancien","folderPath":"/tmp/naada-preset-ancien"}]
+        """
+        defaults.set(Data(json.utf8), forKey: RecordingPresetStore.presetsKey)
+
+        let preset = try XCTUnwrap(RecordingPresetStore(defaults: defaults).load().first)
+        XCTAssertFalse(preset.hasAPIOutput)
+
+        let reencoded = String(
+            data: try JSONEncoder().encode([preset]),
+            encoding: .utf8
+        ) ?? ""
+        XCTAssertFalse(reencoded.contains("hasAPIOutput"))
+        XCTAssertEqual(preset.folderPath, "/tmp/naada-preset-ancien")
+        XCTAssertEqual(preset.title, "Titre ancien")
+    }
+}
+
+/// Magasin de secret en mémoire : les tests n'ouvrent jamais le vrai Trousseau.
+private final class FakePresetSecretStore: SecretStore {
+    var values: [String: String] = [:]
+    var writeFailure: SecretStoreError?
+    var readFailure: SecretStoreError?
+    var deleteFailure: SecretStoreError?
+
+    func secret(for account: String) throws -> String? {
+        if let readFailure {
+            throw readFailure
+        }
+        return values[account]
+    }
+
+    func setSecret(_ value: String?, for account: String) throws {
+        if value == nil {
+            if let deleteFailure {
+                throw deleteFailure
+            }
+        } else if let writeFailure {
+            throw writeFailure
+        }
+        values[account] = value
+    }
 }

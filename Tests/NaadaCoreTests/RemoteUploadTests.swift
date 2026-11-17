@@ -184,6 +184,53 @@ final class RemoteUploadTests: XCTestCase {
         XCTAssertThrowsError(try store.saveURLText(endpointText))
         XCTAssertThrowsError(try store.loadURLText())
     }
+
+    // MARK: - Compte Trousseau et hôte d'un preset
+
+    func testPresetAccountIsDistinctFromTheCurrentReceptionURL() {
+        let presetID = UUID(uuidString: "AABBCCDD-1122-3344-5566-778899AABBCC")!
+
+        XCTAssertEqual(
+            PresetAPIOutput.account(for: presetID),
+            "preset-aabbccdd-1122-3344-5566-778899aabbcc"
+        )
+        XCTAssertNotEqual(
+            PresetAPIOutput.account(for: presetID),
+            RemoteUploadSettingsStore.account
+        )
+    }
+
+    func testPresetAPIOutputHostNeverIncludesPathOrToken() throws {
+        let host = PresetAPIOutput.host(in: endpointText)
+
+        XCTAssertEqual(host, "example.invalid")
+        XCTAssertFalse(host?.contains("audios") ?? true)
+        XCTAssertFalse(host?.contains("abc") ?? true)
+        XCTAssertNil(PresetAPIOutput.host(in: "   "))
+        XCTAssertNil(PresetAPIOutput.host(in: "not a url"))
+    }
+
+    func testPresetAPIOutputStoreRoundTripsThroughTheSecretStore() throws {
+        let secrets = FakeSecretStore()
+        let store = PresetAPIOutputStore(secrets: secrets)
+        let presetID = UUID()
+
+        try store.setURLText("  \(endpointText)\n", for: presetID)
+
+        XCTAssertEqual(
+            secrets.values[PresetAPIOutput.account(for: presetID)],
+            endpointText
+        )
+        XCTAssertEqual(try store.urlText(for: presetID), endpointText)
+        XCTAssertEqual(
+            secrets.values[RemoteUploadSettingsStore.account],
+            nil,
+            "l'élément du preset ne doit pas écraser la sortie API courante"
+        )
+
+        try store.removeURL(for: presetID)
+        XCTAssertNil(try store.urlText(for: presetID))
+    }
 }
 
 /// Magasin de secret en mémoire : les tests n'ouvrent jamais le vrai Trousseau.
