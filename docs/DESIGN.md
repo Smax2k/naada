@@ -139,6 +139,14 @@ L'URL de réception est saisie dans la fenêtre et conservée dans le Trousseau
 (mot de passe générique, compte `reception-url`), jamais dans `UserDefaults` ni
 dans un preset ; elle n'est jamais journalisée. Vide, la fonction est inactive.
 
+Un preset peut aussi porter une sortie API : son URL est alors conservée dans
+un élément de Trousseau distinct, au compte `preset-<identifiant du preset>`, et
+le JSON du preset ne retient que `hasAPIOutput`. Appliquer un preset qui n'en
+porte pas conserve la sortie API courante ; appliquer un preset qui en porte une
+relit le Trousseau sans jamais afficher l'URL — l'interface ne montre que l'hôte.
+Supprimer le preset retire son élément ; le renommer n'y touche pas. La sortie
+API courante (`reception-url`) reste indépendante.
+
 Après la finalisation du MP3, le fichier reste la copie de référence lorsque
 le dossier choisi existe, et les octets sont envoyés par
 `URLSession.upload(for:fromFile:)` — jamais chargés en mémoire — en `PUT`, avec

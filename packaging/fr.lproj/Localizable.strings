@@ -77,14 +77,14 @@
 "Delete “%@”?" = "Supprimer « %@ » ?";
 "Delete" = "Supprimer";
 "Cancel" = "Annuler";
-"The preset will be removed. Current settings and folder stay unchanged." = "Le preset sera retiré. Les réglages courants et le dossier ne sont pas modifiés.";
-"Source, title and folder in one click." = "Source, titre et dossier en un clic.";
+"The preset and its API output will be removed. Current settings stay unchanged." = "Le preset et sa sortie API seront retirés. Les réglages courants ne sont pas modifiés.";
+"Source, title, folder and API output in one click." = "Source, titre, dossier et sortie API en un clic.";
 "Close presets" = "Fermer les presets";
 "No saved presets" = "Aucun preset enregistré";
-"Your current source, title and folder stay unchanged. Create a first preset below." = "Votre source, votre titre et votre dossier actuels restent inchangés. Créez un premier preset ci-dessous.";
+"Your current source, title, folder and API output stay unchanged. Create a first preset below." = "Votre source, votre titre, votre dossier et votre sortie API actuels restent inchangés. Créez un premier preset ci-dessous.";
 "Untitled" = "Sans titre";
 "Apply" = "Appliquer";
-"Replace the source, title and folder with this preset" = "Remplacer la source, le titre et le dossier par ce preset";
+"Replace the source, title, folder and API output with this preset" = "Remplacer la source, le titre, le dossier et la sortie API par ce preset";
 "Rename" = "Renommer";
 "Update from current configuration" = "Mettre à jour depuis la configuration actuelle";
 "Delete…" = "Supprimer…";
@@ -97,6 +97,8 @@
 "Create" = "Créer";
 "Choose a source application first, outside recording." = "Choisissez d'abord une application source, hors enregistrement.";
 "Current folder kept" = "Dossier actuel conservé";
+"Current API output kept" = "Sortie API actuelle conservée";
+"API output: %@" = "Sortie API : %@";
 
 "Ready" = "Prêt";
 "Preparing" = "Préparation";
@@ -151,7 +153,7 @@
 "Microphone “%@”" = "Microphone « %@ »";
 "No audio has arrived from microphone “%@” yet. Check that it is not muted and that macOS input is working." = "Naada n'a encore reçu aucun son du microphone « %@ ». Vérifiez qu'il n'est pas muet et que l'entrée macOS fonctionne.";
 "No source" = "Aucune source";
-"The preset remembers the selected application, microphone, title and folder shown in the main window." = "Le preset mémorise l'application, le microphone, le titre et le dossier sélectionnés dans la fenêtre principale.";
+"The preset remembers the selected application, microphone, title, folder and API output shown in the main window." = "Le preset mémorise l'application, le microphone, le titre, le dossier et la sortie API sélectionnés dans la fenêtre principale.";
 "Choose an application or a microphone first, outside recording." = "Choisissez d'abord une application ou un microphone, hors enregistrement.";
 
 "Audio only · no images · no automatic start." = "Audio uniquement · aucune image · aucun démarrage automatique.";
@@ -177,6 +179,11 @@
 "The server answered with an unexpected status (%ld)." = "Le serveur a répondu avec un statut inattendu (%ld).";
 "The upload could not be completed." = "L'envoi n'a pas pu aboutir.";
 "The reception URL could not be saved in the Keychain." = "L'URL de réception n'a pas pu être enregistrée dans le Trousseau.";
+"The API output could not be saved in the Keychain, so the preset was not created." = "La sortie API n'a pas pu être enregistrée dans le Trousseau : le preset n'a pas été créé.";
+"The preset's API output could not be found in the Keychain. The current API output is kept." = "La sortie API du preset est introuvable dans le Trousseau. La sortie API actuelle est conservée.";
+"The preset's API output could not be read from the Keychain. The current API output is kept." = "La sortie API du preset n'a pas pu être lue dans le Trousseau. La sortie API actuelle est conservée.";
+"The preset's API output could not be saved in the Keychain. The preset was not updated." = "La sortie API du preset n'a pas pu être enregistrée dans le Trousseau : le preset n'a pas été mis à jour.";
+"The preset's API output could not be removed from the Keychain, so the preset was kept." = "La sortie API du preset n'a pas pu être retirée du Trousseau : le preset a été conservé.";
 
 /* Panneau d'information */
 "Information" = "Informations";

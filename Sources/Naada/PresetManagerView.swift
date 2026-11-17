@@ -14,6 +14,9 @@ struct PresetManagerView: View {
     @State private var renamingPresetID: UUID?
     @State private var renameDraft = ""
     @State private var presetPendingDeletion: RecordingPreset?
+    /// Hôtes des sorties API, relus du Trousseau à l'ouverture et après chaque
+    /// changement de preset. Le panneau n'affiche jamais d'URL complète.
+    @State private var apiOutputHosts: [UUID: String] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -30,6 +33,9 @@ struct PresetManagerView: View {
         }
         .padding(16)
         .frame(width: 380)
+        .onAppear {
+            refreshAPIOutputHosts()
+        }
         .confirmationDialog(
             String(
                 format: NSLocalizedString("Delete “%@”?", comment: "Preset deletion dialog title"),
@@ -41,6 +47,7 @@ struct PresetManagerView: View {
             Button(NSLocalizedString("Delete", comment: "Confirm preset deletion"), role: .destructive) {
                 if let preset = presetPendingDeletion {
                     model.deletePreset(id: preset.id)
+                    refreshAPIOutputHosts()
                 }
                 presetPendingDeletion = nil
             }
@@ -49,7 +56,7 @@ struct PresetManagerView: View {
             }
         } message: {
             Text(NSLocalizedString(
-                "The preset will be removed. Current settings and folder stay unchanged.",
+                "The preset and its API output will be removed. Current settings stay unchanged.",
                 comment: "Preset deletion message"
             ))
         }
@@ -61,7 +68,7 @@ struct PresetManagerView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Presets")
                     .font(.headline)
-                Text(NSLocalizedString("Source, title and folder in one click.", comment: "Preset manager subtitle"))
+                Text(NSLocalizedString("Source, title, folder and API output in one click.", comment: "Preset manager subtitle"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -94,7 +101,7 @@ struct PresetManagerView: View {
             Label(NSLocalizedString("No saved presets", comment: "Empty preset state title"), systemImage: "bookmark.slash")
                 .font(.callout.weight(.semibold))
             Text(NSLocalizedString(
-                "Your current source, title and folder stay unchanged. Create a first preset below.",
+                "Your current source, title, folder and API output stay unchanged. Create a first preset below.",
                 comment: "Empty preset state explanation"
             ))
                 .font(.caption)
@@ -154,6 +161,7 @@ struct PresetManagerView: View {
                         ? NSLocalizedString("Untitled", comment: "Preset without title")
                         : preset.title, systemImage: "textformat")
                     Label(folderLabel(for: preset), systemImage: "folder")
+                    Label(apiOutputLabel(for: preset), systemImage: "paperplane")
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -171,7 +179,7 @@ struct PresetManagerView: View {
                     .controlSize(.small)
                     .disabled(model.isBusy)
                     .help(NSLocalizedString(
-                        "Replace the source, title and folder with this preset",
+                        "Replace the source, title, folder and API output with this preset",
                         comment: "Apply preset tooltip"
                     ))
 
@@ -185,6 +193,7 @@ struct PresetManagerView: View {
                             comment: "Update preset action"
                         )) {
                             model.updatePreset(id: preset.id)
+                            refreshAPIOutputHosts()
                         }
                         .disabled(!model.canSavePreset)
 
@@ -242,7 +251,7 @@ struct PresetManagerView: View {
             Text(NSLocalizedString("Create from current configuration", comment: "Preset creation section title"))
                 .font(.callout.weight(.semibold))
             Text(NSLocalizedString(
-                "The preset remembers the selected application, microphone, title and folder shown in the main window.",
+                "The preset remembers the selected application, microphone, title, folder and API output shown in the main window.",
                 comment: "Preset creation explanation"
             ))
                 .font(.caption)
@@ -292,8 +301,12 @@ struct PresetManagerView: View {
 
     private func createPreset() {
         guard !trimmedNewPresetName.isEmpty else { return }
-        guard model.createPreset(named: newPresetName) != nil else { return }
+        guard model.createPreset(named: newPresetName) != nil else {
+            refreshAPIOutputHosts()
+            return
+        }
         newPresetName = ""
+        refreshAPIOutputHosts()
     }
 
     private func beginRename(_ preset: RecordingPreset) {
@@ -317,6 +330,29 @@ struct PresetManagerView: View {
             return NSLocalizedString("Current folder kept", comment: "Preset keeping current output folder")
         }
         return (path as NSString).abbreviatingWithTildeInPath
+    }
+
+    /// Hôte seul quand le preset porte une sortie API ; sinon la valeur
+    /// courante est conservée. Une entrée Trousseau disparue ne montre jamais
+    /// d'URL : seul le libellé générique reste.
+    private func apiOutputLabel(for preset: RecordingPreset) -> String {
+        guard preset.hasAPIOutput else {
+            return NSLocalizedString(
+                "Current API output kept",
+                comment: "Preset keeping current API output"
+            )
+        }
+        guard let host = apiOutputHosts[preset.id], !host.isEmpty else {
+            return NSLocalizedString("API output", comment: "API output")
+        }
+        return String(
+            format: NSLocalizedString("API output: %@", comment: "Preset API output host"),
+            host
+        )
+    }
+
+    private func refreshAPIOutputHosts() {
+        apiOutputHosts = model.presetAPIOutputHosts
     }
 
     private func applicationLabel(for preset: RecordingPreset) -> String? {

@@ -106,7 +106,12 @@ recorded in [`docs/NOTARISATION.md`](docs/NOTARISATION.md).
    start: without a folder, the MP3 goes to the app's temporary cache folder.
 5. Click **Record**, then **Stop**.
 
-Presets keep a source, a title and a folder together for repeat sessions.
+Presets keep a source, title, folder and API output together for repeat
+sessions. A preset stores only a flag for its API output: the reception URL
+lives in the Keychain, one item per preset (`preset-<preset id>`), never in
+preferences or in the preset JSON. Applying a preset without an API output
+keeps the current one, just as a preset without a folder keeps the current
+folder.
 
 The state comes from the capture engine: `Ready`, `Preparing`, `Recording`,
 `Finalizing`, `Error`. The timer runs only while capturing and freezes when you
@@ -156,6 +161,8 @@ start of the next recording, once it exists elsewhere.
   `127.0.0.1` tests.
 - The address may contain a token, so it is kept in the macOS Keychain as a
   generic password — never in preferences or in a preset, and never logged.
+  A preset that carries an API output has its own Keychain item
+  (`preset-<preset id>`); the preset JSON only records `hasAPIOutput`.
 - `201` means sent; `404` is an unknown or revoked link, `413` a file over
   100 MB, `415` a refused format, and any other answer or a network failure
   shows a **Retry** button. A failed send keeps the local file.

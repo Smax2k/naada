@@ -83,7 +83,7 @@ final class RecorderViewModel: ObservableObject {
     private static let outputFolderKey = SessionSettingsStore.outputFolderPathKey
 
     private let settings: SessionSettingsStore
-    private let presetStore: RecordingPresetStore
+    private let presetLibrary: RecordingPresetLibrary
     private let apiOutputStore: RemoteUploadSettingsStore
     private let uploadService: RemoteUploadService
     private var isRestoringSettings = false
@@ -114,12 +114,16 @@ final class RecorderViewModel: ObservableObject {
     init(
         settings: SessionSettingsStore = SessionSettingsStore(),
         presetStore: RecordingPresetStore = RecordingPresetStore(),
+        presetAPIOutputStore: PresetAPIOutputStore = PresetAPIOutputStore(),
         apiOutputStore: RemoteUploadSettingsStore = RemoteUploadSettingsStore(),
         uploadService: RemoteUploadService = RemoteUploadService(),
         observesWorkspace: Bool = true
     ) {
         self.settings = settings
-        self.presetStore = presetStore
+        self.presetLibrary = RecordingPresetLibrary(
+            presetStore: presetStore,
+            apiOutputs: presetAPIOutputStore
+        )
         self.apiOutputStore = apiOutputStore
         self.uploadService = uploadService
         restoreOutputFolder()
@@ -139,7 +143,7 @@ final class RecorderViewModel: ObservableObject {
 
         // Une première utilisation n'écrit rien : la liste vide ne remplace ni
         // la source, ni le titre, ni le dossier restaurés ci-dessus.
-        presets = presetStore.load()
+        presets = presetLibrary.load()
 
         if observesWorkspace {
             observeWorkspace()
@@ -349,31 +353,49 @@ final class RecorderViewModel: ObservableObject {
 
     /// Enregistre la configuration courante sous un nom. Un dossier absent
     /// reste absent du preset, sans jamais modifier le dossier hors preset.
+    /// La sortie API courante n'est reprise que si elle est valide ; elle part
+    /// au Trousseau, jamais dans le JSON du preset.
     @discardableResult
     func createPreset(named name: String) -> RecordingPreset? {
-        guard canSavePreset,
-              let preset = presetStore.create(
-                  name: name,
-                  source: selectedApplicationID,
-                  microphone: selectedMicrophone,
-                  title: sessionTitle,
-                  folderPath: outputFolder?.path
-              )
-        else {
+        guard canSavePreset else { return nil }
+
+        do {
+            guard let preset = try presetLibrary.create(
+                name: name,
+                source: selectedApplicationID,
+                microphone: selectedMicrophone,
+                title: sessionTitle,
+                folderPath: outputFolder?.path,
+                apiOutputURLText: apiOutputURLText
+            ) else {
+                presets = presetLibrary.load()
+                return nil
+            }
+            presets = presetLibrary.load()
+            return preset
+        } catch {
+            presets = presetLibrary.load()
+            errorMessage = NSLocalizedString(
+                "The API output could not be saved in the Keychain, so the preset was not created.",
+                comment: "Preset creation Keychain failure"
+            )
             return nil
         }
-
-        presets = presetStore.load()
-        return preset
     }
 
     /// Applique un preset aux réglages visibles. Une source fermée ou un
     /// micro absent restent sélectionnés et visibles ; aucun enregistrement
     /// ne démarre.
+    ///
+    /// La sortie API du preset remplace la courante seulement si le preset en
+    /// porte une et que le Trousseau la rend. Sinon la sortie API courante est
+    /// conservée, comme le dossier absent, et un message explique pourquoi
+    /// sans jamais afficher l'URL.
     func applyPreset(_ preset: RecordingPreset) {
         guard !isBusy else { return }
 
-        let applied = preset.applied(to: currentConfiguration)
+        let application = presetLibrary.application(of: preset, to: currentConfiguration)
+        let applied = application.configuration
         selectedApplicationID = applied.source
         refreshApplications()
         selectedMicrophone = applied.microphone
@@ -383,19 +405,26 @@ final class RecorderViewModel: ObservableObject {
            folderPath != outputFolder?.path {
             outputFolder = URL(fileURLWithPath: folderPath, isDirectory: true)
         }
+
+        if let apiOutput = application.apiOutputURLText {
+            apiOutputURLText = apiOutput
+        } else if let failure = application.apiOutputFailure {
+            errorMessage = Self.apiOutputFailureMessage(for: failure)
+        }
     }
 
     @discardableResult
     func renamePreset(id: UUID, to name: String) -> Bool {
-        guard !isBusy, presetStore.rename(id: id, to: name) != nil else {
+        guard !isBusy, presetLibrary.rename(id: id, to: name) != nil else {
             return false
         }
-        presets = presetStore.load()
+        presets = presetLibrary.load()
         return true
     }
 
     /// Remplace les champs du preset par la configuration courante, en
-    /// conservant son nom et son identifiant.
+    /// conservant son nom et son identifiant. Son élément Trousseau suit la
+    /// sortie API courante : enregistré si elle est valide, retiré sinon.
     @discardableResult
     func updatePreset(id: UUID) -> Bool {
         guard !isBusy,
@@ -410,16 +439,47 @@ final class RecorderViewModel: ObservableObject {
         updated.title = sessionTitle
         updated.folderPath = outputFolder?.path
 
-        guard presetStore.update(updated) != nil else { return false }
-        presets = presetStore.load()
-        return true
+        do {
+            guard try presetLibrary.update(
+                updated,
+                apiOutputURLText: apiOutputURLText
+            ) != nil else {
+                return false
+            }
+            presets = presetLibrary.load()
+            return true
+        } catch {
+            errorMessage = NSLocalizedString(
+                "The preset's API output could not be saved in the Keychain. The preset was not updated.",
+                comment: "Preset update Keychain failure"
+            )
+            return false
+        }
     }
 
+    /// Supprime le preset et son élément Trousseau. L'ancienne sortie API
+    /// courante (`reception-url`) reste intacte.
     @discardableResult
     func deletePreset(id: UUID) -> Bool {
-        guard !isBusy, presetStore.delete(id: id) else { return false }
-        presets = presetStore.load()
-        return true
+        guard !isBusy else { return false }
+
+        do {
+            guard try presetLibrary.delete(id: id) else { return false }
+            presets = presetLibrary.load()
+            return true
+        } catch {
+            presets = presetLibrary.load()
+            errorMessage = NSLocalizedString(
+                "The preset's API output could not be removed from the Keychain, so the preset was kept.",
+                comment: "Preset deletion Keychain failure"
+            )
+            return false
+        }
+    }
+
+    /// Hôtes de sortie API des presets, relus du Trousseau pour l'affichage.
+    var presetAPIOutputHosts: [UUID: String] {
+        presetLibrary.apiOutputHosts()
     }
 
     func startRecording() {
@@ -882,6 +942,25 @@ final class RecorderViewModel: ObservableObject {
             errorMessage = NSLocalizedString(
                 "The reception URL could not be saved in the Keychain.",
                 comment: "API output Keychain save failure"
+            )
+        }
+    }
+
+    /// Message d'une sortie API de preset indisponible. L'URL n'y figure
+    /// jamais : seul l'échec est nommé.
+    private static func apiOutputFailureMessage(
+        for failure: PresetAPIOutputFailure
+    ) -> String {
+        switch failure {
+        case .missing:
+            return NSLocalizedString(
+                "The preset's API output could not be found in the Keychain. The current API output is kept.",
+                comment: "Preset API output missing from the Keychain"
+            )
+        case .keychain:
+            return NSLocalizedString(
+                "The preset's API output could not be read from the Keychain. The current API output is kept.",
+                comment: "Preset API output Keychain read failure"
             )
         }
     }
