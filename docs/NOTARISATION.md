@@ -270,6 +270,23 @@ sans être lancé : `stapler validate` OK, `spctl -a -t exec` → `accepted`,
 SHA-256 identique, `86f8131b01a269ecebdbf0daf0f575565f1b2eeb6028a0f71b46f2a620d9a93f`
 (6 064 975 octets) ; ticket valide et `spctl` accepte sur la copie retéléchargée.
 
+## Journal d'exécution — 2026-11-30, version 1.1.0
+
+Consentement : Jonathan a demandé la release 1.1.0 avec notarisation. Profil
+`asc` `jbahu`, équipe `BG55CF653X`. Version `1.1.0` (build `2`), code du commit
+`0c06a7d` ; 193 tests réussis avant construction. Aucun secret lu ni affiché.
+
+| Étape | Résultat |
+|---|---|
+| Bundle signé | runtime durci, horodatage 2026-11-30 21:00:51, CDHash `49073479b873298c8067f54cac0414f701f3a484` |
+| Archive envoyée | `Naada.zip`, SHA-256 `496c4f004a5e31fddef24c97a03975f9921834872992c785f5890e814d5fb392` |
+| Notarisation de l'app | `Accepted`, id `d0c17901-f339-465e-b581-c0d857f3c88e` ; agrafage `stapled: true`, `validated: true`, CDHash inchangé |
+| DMG signé envoyé | SHA-256 avant agrafage `2aea6fa4987b0da54519a87f3bc0edf350a216d221330774ea66d9271bec844a` |
+| Notarisation du DMG | `Accepted`, id `e5c5bfd1-f73b-4817-bd1e-613c27a4b44a` ; agrafage puis `validate` OK |
+| DMG publié | SHA-256 `ea2d5bfbe7615c1bf4c1b5db4a5a787a2a4371aed610ca38559463043213f4a8`, 6 120 491 octets |
+| Gatekeeper | DMG : `accepted`, `Notarized Developer ID` ; app extraite, identique au bundle agrafé et mise en quarantaine : `stapler validate` OK, `spctl` `accepted`, `Notarized Developer ID` |
+| Installation locale | `/Applications/Naada.app` remplacé par le bundle agrafé (identique, ticket valide) |
+
 ### Ce qui n'est pas vérifié
 
 - Téléchargement réel dans Safari ou Chrome puis premier lancement par
