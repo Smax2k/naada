@@ -1,7 +1,7 @@
 import CShine
 import Foundation
 
-/// Encode en MP3 (MPEG-1 Layer III, 48 kHz, stéréo, 192 kbit/s) les échantillons
+/// Encode en MP3 (MPEG-1 Layer III, 48 kHz) les échantillons stéréo
 /// PCM 16 bits entrelacés fournis par la capture.
 ///
 /// L'encodeur Shine est compilé dans l'application : aucun binaire externe,
@@ -10,9 +10,10 @@ import Foundation
 public final class MP3FileWriter {
     public static let sampleRate: Int = 48_000
     public static let channelCount: Int = 2
-    public static let bitrate: Int = 192
+    public static let bitrate: Int = RecordingAudioFormat.standardCapture.bitrate
 
     public let url: URL
+    public let format: RecordingAudioFormat
     public private(set) var framesSubmitted: Int = 0
     public private(set) var bytesWritten: Int = 0
 
@@ -29,14 +30,15 @@ public final class MP3FileWriter {
         folder: URL,
         date: Date,
         title: String,
-        timeZone: TimeZone = .current
+        timeZone: TimeZone = .current,
+        format: RecordingAudioFormat = .standardCapture
     ) throws {
         var config = shine_config_t()
         shine_set_config_mpeg_defaults(&config.mpeg)
-        config.wave.channels = PCM_STEREO
+        config.wave.channels = format.channels == .mono ? PCM_MONO : PCM_STEREO
         config.wave.samplerate = Int32(Self.sampleRate)
-        config.mpeg.bitr = Int32(Self.bitrate)
-        config.mpeg.mode = STEREO
+        config.mpeg.bitr = Int32(format.bitrate)
+        config.mpeg.mode = format.channels == .mono ? MONO : STEREO
         config.mpeg.emph = NONE
 
         guard shine_check_config(config.wave.samplerate, config.mpeg.bitr) >= 0 else {
@@ -60,10 +62,11 @@ public final class MP3FileWriter {
         }
 
         self.encoder = encoder
+        self.format = format
         self.url = created.url
         self.handle = created.handle
         self.samplesPerPass = Int(shine_samples_per_pass(encoder))
-        self.frameSampleCount = self.samplesPerPass * Self.channelCount
+        self.frameSampleCount = self.samplesPerPass * (format.channels == .mono ? 1 : Self.channelCount)
     }
 
     deinit {
@@ -83,7 +86,15 @@ public final class MP3FileWriter {
         defer { lock.unlock() }
 
         guard !finished, !cancelled, let encoder else { return }
-        pending.append(contentsOf: samples)
+        if format.channels == .mono {
+            // Mix the two input channels before encoding; widening avoids
+            // overflow and averaging keeps centred speech at its level.
+            for index in stride(from: 0, to: samples.count - 1, by: Self.channelCount) {
+                pending.append(Int16((Int32(samples[index]) + Int32(samples[index + 1])) / 2))
+            }
+        } else {
+            pending.append(contentsOf: samples)
+        }
         framesSubmitted += samples.count / Self.channelCount
         try drainCompleteFrames(encoder: encoder)
     }

@@ -121,6 +121,25 @@ final class RemoteUploadTests: XCTestCase {
 
     // MARK: - Statuts
 
+    func testLigerieUsesMultipartOnlyAboveTheEdgeLimit() throws {
+        let endpoint = try RemoteUploadEndpoint.validate(
+            "https://amisdelaligerie.fr/api/audios/ingest/test"
+        )
+        XCTAssertFalse(RemoteUploadEndpoint.requiresMultipart(100_000_000, for: endpoint))
+        XCTAssertTrue(RemoteUploadEndpoint.requiresMultipart(100_000_001, for: endpoint))
+        XCTAssertTrue(RemoteUploadEndpoint.requiresMultipart(126_364_032, for: endpoint))
+    }
+
+    func testLigerieLimitDoesNotApplyToUnrelatedEndpoints() throws {
+        for raw in [
+            "https://example.test/api/audios/ingest/test",
+            "https://amisdelaligerie.fr/other",
+        ] {
+            let endpoint = try RemoteUploadEndpoint.validate(raw)
+            XCTAssertFalse(RemoteUploadEndpoint.requiresMultipart(126_364_032, for: endpoint))
+        }
+    }
+
     func testOnly201IsASuccess() {
         XCTAssertNil(RemoteUploadResponse.error(forStatus: 201))
         XCTAssertEqual(

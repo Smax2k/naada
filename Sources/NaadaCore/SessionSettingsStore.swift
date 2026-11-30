@@ -25,6 +25,7 @@ public final class SessionSettingsStore {
     public static let rememberedSourceKey = "naada.rememberedSource"
     public static let rememberedMicrophoneKey = "naada.rememberedMicrophone"
     public static let sessionTitleKey = "naada.sessionTitle"
+    public static let audioFormatKey = "naada.audioFormat"
     public static let outputFolderPathKey = "naada.outputFolderPath"
 
     private let defaults: UserDefaults
@@ -78,6 +79,20 @@ public final class SessionSettingsStore {
                 defaults.removeObject(forKey: Self.sessionTitleKey)
             } else {
                 defaults.set(newValue, forKey: Self.sessionTitleKey)
+            }
+        }
+    }
+
+    public var audioFormat: RecordingAudioFormat {
+        get {
+            guard let data = defaults.data(forKey: Self.audioFormatKey) else { return .standardCapture }
+            return (try? JSONDecoder().decode(RecordingAudioFormat.self, from: data)) ?? .standardCapture
+        }
+        set {
+            if newValue == .standardCapture {
+                defaults.removeObject(forKey: Self.audioFormatKey)
+            } else if let data = try? JSONEncoder().encode(newValue) {
+                defaults.set(data, forKey: Self.audioFormatKey)
             }
         }
     }

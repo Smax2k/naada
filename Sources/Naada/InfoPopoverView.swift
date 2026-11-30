@@ -87,7 +87,7 @@ struct InfoPopoverView: View {
             .fixedSize(horizontal: false, vertical: true)
 
             Text(NSLocalizedString(
-                "201 means sent. 404 is an unknown or revoked link, 413 a file over 100 MB, 415 a refused format; any other answer keeps the file and offers a retry.",
+                "201 means sent. 404 is an unknown or revoked link, 413 a file too large for the destination, 415 a refused format; a failed upload keeps the original file.",
                 comment: "Information panel API output status explanation"
             ))
             .font(.caption)

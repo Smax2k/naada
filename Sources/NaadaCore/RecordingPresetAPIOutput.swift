@@ -114,14 +114,16 @@ public final class RecordingPresetLibrary {
         microphone: MicrophoneChoice = .none,
         title: String,
         folderPath: String?,
-        apiOutputURLText: String
+        apiOutputURLText: String,
+        audioFormat: RecordingAudioFormat = .standardCapture
     ) throws -> RecordingPreset? {
         guard let preset = presetStore.create(
             name: name,
             source: source,
             microphone: microphone,
             title: title,
-            folderPath: folderPath
+            folderPath: folderPath,
+            audioFormat: audioFormat
         ) else {
             return nil
         }

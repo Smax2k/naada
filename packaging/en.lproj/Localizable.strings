@@ -174,7 +174,7 @@
 "The reception URL has no host." = "The reception URL has no host.";
 "The server did not return a valid response." = "The server did not return a valid response.";
 "This link is unknown or was revoked." = "This link is unknown or was revoked.";
-"The file is too large for the server (100 MB limit)." = "The file is too large for the server (100 MB limit).";
+"The file is too large for this destination. Send a smaller copy." = "The file is too large for this destination. Send a smaller copy.";
 "The server refused this file format." = "The server refused this file format.";
 "The server answered with an unexpected status (%ld)." = "The server answered with an unexpected status (%ld).";
 "The upload could not be completed." = "The upload could not be completed.";
@@ -193,7 +193,7 @@
 "When you stop recording, the finished MP3 is sent to that address with a PUT request: the raw MP3 is the body, and the title, file name and duration travel in the X-Naada headers. A progress bar follows the upload." = "When you stop recording, the finished MP3 is sent to that address with a PUT request: the raw MP3 is the body, and the title, file name and duration travel in the X-Naada headers. A progress bar follows the upload.";
 "If sending fails, the local file is kept and you can retry it from its card." = "If sending fails, the local file is kept and you can retry it from its card.";
 "The address may contain a secret: it is kept in the macOS Keychain, never in preferences, a preset or a log. It must start with https." = "The address may contain a secret: it is kept in the macOS Keychain, never in preferences, a preset or a log. It must start with https.";
-"201 means sent. 404 is an unknown or revoked link, 413 a file over 100 MB, 415 a refused format; any other answer keeps the file and offers a retry." = "201 means sent. 404 is an unknown or revoked link, 413 a file over 100 MB, 415 a refused format; any other answer keeps the file and offers a retry.";
+"201 means sent. 404 is an unknown or revoked link, 413 a file too large for the destination, 415 a refused format; a failed upload keeps the original file." = "201 means sent. 404 is an unknown or revoked link, 413 a file too large for the destination, 415 a refused format; a failed upload keeps the original file.";
 "The recording was kept in the app's temporary folder: %@" = "The recording was kept in the app's temporary folder: %@";
 "The app's temporary output folder could not be created: %@" = "The app's temporary output folder could not be created: %@";
 "Without an output folder, the recording is written to a temporary file. If it was sent or copied, it is removed only when the next recording starts; otherwise it is kept. Save a copy… always lets you put it where you want. Before the next recording, an alert offers to save a copy, start anyway or cancel when the file was neither sent nor copied." = "Without an output folder, the recording is written to a temporary file. If it was sent or copied, it is removed only when the next recording starts; otherwise it is kept. Save a copy… always lets you put it where you want. Before the next recording, an alert offers to save a copy, start anyway or cancel when the file was neither sent nor copied.";

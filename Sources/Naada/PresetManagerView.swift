@@ -162,6 +162,7 @@ struct PresetManagerView: View {
                         : preset.title, systemImage: "textformat")
                     Label(folderLabel(for: preset), systemImage: "folder")
                     Label(apiOutputLabel(for: preset), systemImage: "paperplane")
+                    Label(preset.audioFormat.summary, systemImage: "waveform")
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -251,7 +252,7 @@ struct PresetManagerView: View {
             Text(NSLocalizedString("Create from current configuration", comment: "Preset creation section title"))
                 .font(.callout.weight(.semibold))
             Text(NSLocalizedString(
-                "The preset remembers the selected application, microphone, title, folder and API output shown in the main window.",
+                "The preset remembers the current sources, title, destinations and MP3 settings.",
                 comment: "Preset creation explanation"
             ))
                 .font(.caption)

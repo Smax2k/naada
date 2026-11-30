@@ -307,6 +307,11 @@ struct ContentView: View {
                 .disabled(model.isBusy)
                 .accessibilityIdentifier("apiOutputField")
             }
+
+            settingRow(icon: nil, title: NSLocalizedString("MP3 quality", comment: "Audio format row title")) {
+                AudioFormatControl(format: $model.audioFormat)
+                    .disabled(model.isBusy)
+            }
         }
         .padding(.vertical, 8)
     }

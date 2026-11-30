@@ -70,7 +70,7 @@ public enum RemoteUploadError: Error, Equatable, Sendable {
             )
         case .fileTooLarge:
             return NSLocalizedString(
-                "The file is too large for the server (100 MB limit).",
+                "The file is too large for this destination. Send a smaller copy.",
                 bundle: .main,
                 comment: "API output 413"
             )
@@ -102,6 +102,22 @@ public enum RemoteUploadError: Error, Equatable, Sendable {
 /// Validation de l'adresse de réception : `https` obligatoire, sauf `http`
 /// sur la machine locale pour les tests ; hôte non vide.
 public enum RemoteUploadEndpoint {
+    public static let multipartPartBytes = 16 * 1024 * 1024
+
+    /// The public ingress for Les Amis de la Ligerie rejects bodies over 100 MB
+    /// at the edge, before the audio Worker can apply its own limit.
+    public static func maximumUploadBytes(for endpoint: URL) -> Int64? {
+        guard endpoint.scheme?.lowercased() == "https",
+              endpoint.host?.lowercased() == "amisdelaligerie.fr",
+              endpoint.path.hasPrefix("/api/audios/ingest/") else { return nil }
+        return 100_000_000
+    }
+
+    public static func requiresMultipart(_ bytes: Int64, for endpoint: URL) -> Bool {
+        guard let limit = maximumUploadBytes(for: endpoint) else { return false }
+        return bytes > limit
+    }
+
     public static func validate(_ raw: String) throws -> URL {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {

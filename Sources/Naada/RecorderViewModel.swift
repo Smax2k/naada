@@ -37,6 +37,13 @@ final class RecorderViewModel: ObservableObject {
         }
     }
 
+    @Published var audioFormat: RecordingAudioFormat = .standardCapture {
+        didSet {
+            guard !isRestoringSettings else { return }
+            settings.audioFormat = audioFormat
+        }
+    }
+
     @Published var sessionTitle: String = "" {
         didSet {
             guard !isRestoringSettings else { return }
@@ -136,6 +143,7 @@ final class RecorderViewModel: ObservableObject {
         selectedApplicationID = restored.rememberedSource
         selectedMicrophone = restored.microphone
         sessionTitle = restored.title
+        audioFormat = settings.audioFormat
         apiOutputURLText = (try? apiOutputStore.loadURLText()) ?? ""
         refreshApplications()
         refreshMicrophones()
@@ -279,7 +287,8 @@ final class RecorderViewModel: ObservableObject {
             source: selectedApplicationID,
             microphone: selectedMicrophone,
             title: sessionTitle,
-            folderPath: outputFolder?.path
+            folderPath: outputFolder?.path,
+            audioFormat: audioFormat
         )
     }
 
@@ -366,7 +375,8 @@ final class RecorderViewModel: ObservableObject {
                 microphone: selectedMicrophone,
                 title: sessionTitle,
                 folderPath: outputFolder?.path,
-                apiOutputURLText: apiOutputURLText
+                apiOutputURLText: apiOutputURLText,
+                audioFormat: audioFormat
             ) else {
                 presets = presetLibrary.load()
                 return nil
@@ -400,6 +410,7 @@ final class RecorderViewModel: ObservableObject {
         refreshApplications()
         selectedMicrophone = applied.microphone
         sessionTitle = applied.title
+        audioFormat = applied.audioFormat
 
         if let folderPath = applied.folderPath,
            folderPath != outputFolder?.path {
@@ -438,6 +449,7 @@ final class RecorderViewModel: ObservableObject {
         updated.microphone = selectedMicrophone
         updated.title = sessionTitle
         updated.folderPath = outputFolder?.path
+        updated.audioFormat = audioFormat
 
         do {
             guard try presetLibrary.update(
@@ -563,7 +575,8 @@ final class RecorderViewModel: ObservableObject {
             let writer = try MP3FileWriter(
                 folder: folder,
                 date: startDate,
-                title: sessionTitle
+                title: sessionTitle,
+                format: audioFormat
             )
             let engine = AudioCaptureEngine()
             engine.onUnexpectedStop = { [weak self] error, url in

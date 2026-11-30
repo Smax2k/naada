@@ -1,5 +1,6 @@
 import Foundation
 import NaadaCore
+import os
 
 /// Envoi du MP3 finalisé vers l'URL de réception.
 ///
@@ -34,12 +35,19 @@ final class RemoteUploadService: @unchecked Sendable {
         let totalBytes = Int64(
             (try? request.fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         )
+        let isMultipart = RemoteUploadEndpoint.requiresMultipart(totalBytes, for: request.endpoint)
         let delegate = UploadProgressDelegate(
             totalBytes: totalBytes,
             onProgress: onProgress
         )
 
         do {
+            if isMultipart {
+                try await RemoteMultipartUpload(session: session).upload(
+                    request, totalBytes: totalBytes, onProgress: onProgress
+                )
+                return
+            }
             let (_, response) = try await session.upload(
                 for: request.urlRequest(),
                 fromFile: request.fileURL,
@@ -59,6 +67,12 @@ final class RemoteUploadService: @unchecked Sendable {
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
         } catch {
+            // Some connections surface an early HTTP rejection as a write
+            // failure while the request body is still being streamed.
+            if let status = delegate.failureStatus,
+               let error = RemoteUploadResponse.error(forStatus: status) {
+                throw error
+            }
             // Message générique volontaire : le texte de l'erreur réseau peut
             // citer l'URL, donc le jeton.
             throw RemoteUploadError.transport
@@ -70,10 +84,25 @@ final class RemoteUploadService: @unchecked Sendable {
 private final class UploadProgressDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     private let totalBytes: Int64
     private let onProgress: @Sendable (Double) -> Void
+    private let rejectionStatus = OSAllocatedUnfairLock<Int?>(initialState: nil)
+
+    var failureStatus: Int? {
+        rejectionStatus.withLock { $0 }
+    }
 
     init(totalBytes: Int64, onProgress: @escaping @Sendable (Double) -> Void) {
         self.totalBytes = totalBytes
         self.onProgress = onProgress
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didFinishCollecting metrics: URLSessionTaskMetrics
+    ) {
+        guard let status = (metrics.transactionMetrics.last?.response as? HTTPURLResponse)?.statusCode,
+              (400...599).contains(status) else { return }
+        rejectionStatus.withLock { $0 = status }
     }
 
     func urlSession(

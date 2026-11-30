@@ -18,6 +18,7 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
     public var microphone: MicrophoneChoice
     public var title: String
     public var folderPath: String?
+    public var audioFormat: RecordingAudioFormat
     /// Vrai quand un élément Trousseau, au compte `preset-<id>`, porte l'URL
     /// de réception de ce preset. Jamais l'URL elle-même.
     public var hasAPIOutput: Bool
@@ -29,7 +30,8 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
         microphone: MicrophoneChoice = .none,
         title: String,
         folderPath: String? = nil,
-        hasAPIOutput: Bool = false
+        hasAPIOutput: Bool = false,
+        audioFormat: RecordingAudioFormat = .standardCapture
     ) {
         self.id = id
         self.name = name
@@ -38,6 +40,7 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
         self.title = title
         self.folderPath = folderPath
         self.hasAPIOutput = hasAPIOutput
+        self.audioFormat = audioFormat
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -48,6 +51,7 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
         case title
         case folderPath
         case hasAPIOutput
+        case audioFormat
     }
 
     /// Décodage tolérant : un preset écrit avant l'ajout du microphone, de la
@@ -63,6 +67,7 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
         self.title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
         self.folderPath = try container.decodeIfPresent(String.self, forKey: .folderPath)
         self.hasAPIOutput = try container.decodeIfPresent(Bool.self, forKey: .hasAPIOutput) ?? false
+        self.audioFormat = (try? container.decode(RecordingAudioFormat.self, forKey: .audioFormat)) ?? .standardCapture
     }
 
     /// `hasAPIOutput` n'est écrit que lorsqu'il est vrai : un preset qui ne
@@ -76,6 +81,9 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
         try container.encode(microphone, forKey: .microphone)
         try container.encode(title, forKey: .title)
         try container.encodeIfPresent(folderPath, forKey: .folderPath)
+        if audioFormat != .standardCapture {
+            try container.encode(audioFormat, forKey: .audioFormat)
+        }
         if hasAPIOutput {
             try container.encode(true, forKey: .hasAPIOutput)
         }
@@ -87,7 +95,8 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
             source: source,
             microphone: microphone,
             title: title,
-            folderPath: folderPath
+            folderPath: folderPath,
+            audioFormat: audioFormat
         )
     }
 
@@ -102,6 +111,7 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
         result.source = source
         result.microphone = microphone
         result.title = title
+        result.audioFormat = audioFormat
         if let folderPath, !folderPath.isEmpty {
             result.folderPath = folderPath
         }
@@ -118,17 +128,20 @@ public struct RecordingConfiguration: Equatable, Sendable {
     public var microphone: MicrophoneChoice
     public var title: String
     public var folderPath: String?
+    public var audioFormat: RecordingAudioFormat
 
     public init(
         source: RememberedSource? = nil,
         microphone: MicrophoneChoice = .none,
         title: String = "",
-        folderPath: String? = nil
+        folderPath: String? = nil,
+        audioFormat: RecordingAudioFormat = .standardCapture
     ) {
         self.source = source
         self.microphone = microphone
         self.title = title
         self.folderPath = folderPath
+        self.audioFormat = audioFormat
     }
 }
 
@@ -170,7 +183,8 @@ public final class RecordingPresetStore {
         source: RememberedSource? = nil,
         microphone: MicrophoneChoice = .none,
         title: String,
-        folderPath: String?
+        folderPath: String?,
+        audioFormat: RecordingAudioFormat = .standardCapture
     ) -> RecordingPreset? {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else { return nil }
@@ -181,7 +195,8 @@ public final class RecordingPresetStore {
             source: source,
             microphone: microphone,
             title: title,
-            folderPath: normalizedFolder(folderPath)
+            folderPath: normalizedFolder(folderPath),
+            audioFormat: audioFormat
         )
         presets.append(preset)
         persist(presets)

@@ -37,6 +37,11 @@ let package = Package(
             name: "NaadaCoreTests",
             dependencies: ["NaadaCore", "CShine"],
             path: "Tests/NaadaCoreTests"
+        ),
+        .testTarget(
+            name: "NaadaUploadTests",
+            dependencies: ["Naada", "NaadaCore"],
+            path: "Tests/NaadaUploadTests"
         )
     ]
 )

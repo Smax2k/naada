@@ -131,8 +131,13 @@ Name: `YYYY MM DD <session title>.mp3`
   are normalized.
 - A collision adds ` (2)`, ` (3)`, and so on **before** the extension. An
   existing file is never overwritten: creation uses `O_CREAT | O_EXCL`.
-- Audio is MPEG-1 Layer III, 48 kHz, stereo, 192 kbit/s, encoded by the Shine
-  encoder compiled into the app.
+- **MP3 quality** in the main window offers four levels, a mono/stereo
+  switch, and an estimated size for one hour and 90 minutes. Presets save
+  both settings; older presets keep the original 192 kbit/s stereo format.
+- Audio is MPEG-1 Layer III at 48 kHz, encoded by the built-in Shine encoder.
+  Mono averages the left and right channels before encoding. The selected
+  format applies to new recordings only; API output sends the resulting MP3
+  unchanged.
 - No ID3 tag is written: the file name carries the date and the session title.
 - With no output folder, the MP3 is written to the app's own folder under the
   user's `Caches` directory. Whatever the API output does, the card always
