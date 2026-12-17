@@ -113,6 +113,16 @@ preferences or in the preset JSON. Applying a preset without an API output
 keeps the current one, just as a preset without a folder keeps the current
 folder.
 
+A preset can also be **scheduled** (`⋯` › **Schedule…**): a start time, a stop
+time and the days of the week. While Naada is open, at the start time it applies
+the preset and starts recording, then stops on its own at the stop time; a stop
+earlier than the start falls on the next day. If the source application is not
+open yet, Naada waits for it until the stop time. Opening Naada or waking the Mac
+during the window starts the recording at once. A session stopped by hand is not
+restarted, a session that begins while another recording runs is skipped, and
+only scheduled recordings stop automatically. The main window shows the next
+scheduled start. Naada does not keep the Mac awake.
+
 The state comes from the capture engine: `Ready`, `Preparing`, `Recording`,
 `Finalizing`, `Error`. The timer runs only while capturing and freezes when you
 stop.

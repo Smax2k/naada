@@ -216,3 +216,21 @@
 "Scheduled recording “%@” is waiting for “%@” to open. It will start automatically." = "Scheduled recording “%@” is waiting for “%@” to open. It will start automatically.";
 "Scheduled recording “%@” is waiting for its microphone. It will start automatically." = "Scheduled recording “%@” is waiting for its microphone. It will start automatically.";
 "Scheduled recording “%@” cannot start: the preset has no source." = "Scheduled recording “%@” cannot start: the preset has no source.";
+
+/* MP3 settings */
+"%@ MB" = "%@ MB";
+"%@ · %d kbps" = "%@ · %d kbps";
+"Channels" = "Channels";
+"Estimated size: %@ per hour · %@ for 1 h 30 min" = "Estimated size: %@ per hour · %@ for 1 h 30 min";
+"High" = "High";
+"MP3 quality" = "MP3 quality";
+"MP3 settings" = "MP3 settings";
+"Maximum" = "Maximum";
+"Mono" = "Mono";
+"Mono mixes both channels and is useful for voice calls. These settings apply to the next recording and are saved with presets." = "Mono mixes both channels and is useful for voice calls. These settings apply to the next recording and are saved with presets.";
+"Quality" = "Quality";
+"Standard" = "Standard";
+"Stereo" = "Stereo";
+"The preset remembers the current sources, title, destinations and MP3 settings." = "The preset remembers the current sources, title, destinations and MP3 settings.";
+"Voice" = "Voice";
+"≈ %@ / h" = "≈ %@ / h";
