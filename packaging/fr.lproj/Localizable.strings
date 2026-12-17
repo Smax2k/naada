@@ -213,3 +213,22 @@
 "Estimated size: %@ per hour · %@ for 1 h 30 min" = "Poids estimé : %@ par heure · %@ pour 1 h 30";
 "Mono mixes both channels and is useful for voice calls. These settings apply to the next recording and are saved with presets." = "Le mono mélange les deux canaux, pratique pour les visios. Ces réglages s’appliquent au prochain enregistrement et sont mémorisés dans les presets.";
 "The preset remembers the current sources, title, destinations and MP3 settings." = "Le preset mémorise les sources, le titre, les destinations et les réglages MP3 actuels.";
+
+/* Programmation des presets */
+"Schedule…" = "Programmer…";
+"Rename, schedule, update or delete this preset" = "Renommer, programmer, mettre à jour ou supprimer ce preset";
+"Schedule “%@”" = "Programmer « %@ »";
+"Start and stop automatically" = "Démarrer et arrêter automatiquement";
+"Start time" = "Début";
+"Stop time" = "Fin";
+"Remove" = "Retirer";
+"Choose at least one day." = "Choisissez au moins un jour.";
+"Start and stop must differ." = "Le début et la fin doivent être différents.";
+"Naada must stay open. At the start time the preset is applied and recording starts; it stops on its own at the stop time." = "Naada doit rester ouverte. À l’heure de début, le preset est appliqué et l’enregistrement démarre ; il s’arrête seul à l’heure de fin.";
+"It stops the next day." = "La fin tombe le lendemain.";
+"Every day" = "Tous les jours";
+"Scheduled recording: stops automatically at %@." = "Enregistrement programmé : arrêt automatique à %@.";
+"Next scheduled recording: “%@”, %@. Keep Naada open." = "Prochain enregistrement programmé : « %1$@ », %2$@. Laissez Naada ouverte.";
+"Scheduled recording “%@” is waiting for “%@” to open. It will start automatically." = "L’enregistrement programmé « %1$@ » attend l’ouverture de « %2$@ ». Il démarrera automatiquement.";
+"Scheduled recording “%@” is waiting for its microphone. It will start automatically." = "L’enregistrement programmé « %@ » attend son microphone. Il démarrera automatiquement.";
+"Scheduled recording “%@” cannot start: the preset has no source." = "L’enregistrement programmé « %@ » ne peut pas démarrer : le preset n’a pas de source.";

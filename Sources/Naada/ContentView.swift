@@ -579,11 +579,32 @@ struct ContentView: View {
     }
 
     private var recorderHint: String {
+        if model.canStop, let scheduled = model.scheduledRecording {
+            return String(
+                format: NSLocalizedString(
+                    "Scheduled recording: stops automatically at %@.",
+                    comment: "Recorder hint while a scheduled recording runs"
+                ),
+                scheduled.stopDate.formatted(date: .omitted, time: .shortened)
+            )
+        }
         if model.canStop {
             return NSLocalizedString("The file will be finalized when you stop.", comment: "Recorder hint while recording")
         }
         if model.isBusy {
             return NSLocalizedString("Please wait.", comment: "Recorder hint while busy")
+        }
+        if let next = model.nextScheduledStart {
+            return String(
+                format: NSLocalizedString(
+                    "Next scheduled recording: “%@”, %@. Keep Naada open.",
+                    comment: "Recorder hint with an upcoming scheduled recording"
+                ),
+                next.presetName,
+                next.startDate.formatted(
+                    .dateTime.weekday(.wide).hour().minute()
+                )
+            )
         }
         return NSLocalizedString("No automatic start.", comment: "Recorder hint at rest")
     }

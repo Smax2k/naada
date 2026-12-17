@@ -14,6 +14,7 @@ struct PresetManagerView: View {
     @State private var renamingPresetID: UUID?
     @State private var renameDraft = ""
     @State private var presetPendingDeletion: RecordingPreset?
+    @State private var schedulingPresetID: UUID?
     /// Hôtes des sorties API, relus du Trousseau à l'ouverture et après chaque
     /// changement de preset. Le panneau n'affiche jamais d'URL complète.
     @State private var apiOutputHosts: [UUID: String] = [:]
@@ -133,6 +134,19 @@ struct PresetManagerView: View {
     private func presetRow(_ preset: RecordingPreset) -> some View {
         if renamingPresetID == preset.id {
             renameRow(preset)
+        } else if schedulingPresetID == preset.id {
+            PresetScheduleEditor(
+                presetName: preset.name,
+                schedule: preset.schedule,
+                onSave: { schedule in
+                    model.setSchedule(schedule, forPresetID: preset.id)
+                    schedulingPresetID = nil
+                },
+                onCancel: {
+                    schedulingPresetID = nil
+                }
+            )
+            .padding(10)
         } else {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "bookmark.fill")
@@ -163,6 +177,10 @@ struct PresetManagerView: View {
                     Label(folderLabel(for: preset), systemImage: "folder")
                     Label(apiOutputLabel(for: preset), systemImage: "paperplane")
                     Label(preset.audioFormat.summary, systemImage: "waveform")
+                    if let schedule = preset.schedule, schedule.isArmed {
+                        Label(PresetScheduleFormatter.summary(of: schedule), systemImage: "clock")
+                            .foregroundStyle(.red)
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -189,6 +207,11 @@ struct PresetManagerView: View {
                             beginRename(preset)
                         }
 
+                        Button(NSLocalizedString("Schedule…", comment: "Schedule preset action")) {
+                            cancelRename()
+                            schedulingPresetID = preset.id
+                        }
+
                         Button(NSLocalizedString(
                             "Update from current configuration",
                             comment: "Update preset action"
@@ -211,7 +234,7 @@ struct PresetManagerView: View {
                     .frame(width: 20)
                     .disabled(model.isBusy)
                     .help(NSLocalizedString(
-                        "Rename, update or delete this preset",
+                        "Rename, schedule, update or delete this preset",
                         comment: "Preset actions tooltip"
                     ))
                 }
@@ -311,6 +334,7 @@ struct PresetManagerView: View {
     }
 
     private func beginRename(_ preset: RecordingPreset) {
+        schedulingPresetID = nil
         renamingPresetID = preset.id
         renameDraft = preset.name
     }

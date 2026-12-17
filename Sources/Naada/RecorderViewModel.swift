@@ -84,8 +84,16 @@ final class RecorderViewModel: ObservableObject {
     /// bouton Finder la vise.
     @Published private(set) var savedCopyURL: URL?
     @Published private(set) var audioLevel: Float = 0
-    @Published private(set) var presets: [RecordingPreset] = []
+    @Published private(set) var presets: [RecordingPreset] = [] {
+        didSet { refreshScheduling() }
+    }
     @Published var errorMessage: String?
+    /// Enregistrement lancé par une programmation : son preset et son heure
+    /// d'arrêt. Seul celui-ci est arrêté automatiquement ; une capture lancée
+    /// à la main ne l'est jamais.
+    @Published private(set) var scheduledRecording: ActiveScheduledRecording?
+    /// Prochain démarrage programmé, pour l'indication de la fenêtre.
+    @Published private(set) var nextScheduledStart: UpcomingScheduledRecording?
 
     private static let outputFolderKey = SessionSettingsStore.outputFolderPathKey
 
@@ -113,6 +121,20 @@ final class RecorderViewModel: ObservableObject {
     private var hasReceivedAudio = false
     private var waitingForAudioTask: Task<Void, Never>?
     private var waitingWarningMessage: String?
+    private let scheduleLog: ScheduledOccurrenceLog
+    private let schedulesEnabled: Bool
+    private var scheduleTimer: Timer?
+    /// Tient App Nap à distance tant qu'une programmation est armée : sans
+    /// cela, macOS peut retarder de plusieurs minutes le minuteur d'une
+    /// fenêtre cachée. La veille du Mac, elle, n'est jamais empêchée.
+    private var scheduleActivity: NSObjectProtocol?
+    /// Séance attendue mais pas encore démarrée (application source pas
+    /// encore ouverte, par exemple) : le preset est déjà appliqué, le
+    /// démarrage est retenté à chaque passage jusqu'à l'heure d'arrêt.
+    private var pendingScheduledStart: ScheduledRecordingPlanner.Due?
+    private var pendingScheduledMessage: String?
+
+    private static let scheduleCheckInterval: TimeInterval = 5
 
     /// Délai borné avant d'expliquer qu'aucun son n'arrive. Ce n'est pas un
     /// arrêt automatique : l'utilisateur peut encore lancer la lecture.
@@ -124,9 +146,13 @@ final class RecorderViewModel: ObservableObject {
         presetAPIOutputStore: PresetAPIOutputStore = PresetAPIOutputStore(),
         apiOutputStore: RemoteUploadSettingsStore = RemoteUploadSettingsStore(),
         uploadService: RemoteUploadService = RemoteUploadService(),
-        observesWorkspace: Bool = true
+        scheduleLog: ScheduledOccurrenceLog = ScheduledOccurrenceLog(),
+        observesWorkspace: Bool = true,
+        runsSchedules: Bool = true
     ) {
         self.settings = settings
+        self.scheduleLog = scheduleLog
+        self.schedulesEnabled = runsSchedules
         self.presetLibrary = RecordingPresetLibrary(
             presetStore: presetStore,
             apiOutputs: presetAPIOutputStore
@@ -156,10 +182,16 @@ final class RecorderViewModel: ObservableObject {
         if observesWorkspace {
             observeWorkspace()
         }
+        // Les observateurs de propriété ne jouent pas dans l'initialiseur.
+        refreshScheduling()
     }
 
     deinit {
         ticker?.invalidate()
+        scheduleTimer?.invalidate()
+        if let scheduleActivity {
+            ProcessInfo.processInfo.endActivity(scheduleActivity)
+        }
         waitingForAudioTask?.cancel()
         uploadTask?.cancel()
         for observer in workspaceObservers {
@@ -494,7 +526,195 @@ final class RecorderViewModel: ObservableObject {
         presetLibrary.apiOutputHosts()
     }
 
-    func startRecording() {
+    // MARK: - Programmation
+
+    /// Enregistre ou retire la programmation d'un preset. Rien ne démarre ici
+    /// directement : le planificateur décide au passage suivant, qui suit
+    /// immédiatement la mise à jour de la liste.
+    @discardableResult
+    func setSchedule(_ schedule: RecordingSchedule?, forPresetID id: UUID) -> Bool {
+        guard presetLibrary.setSchedule(schedule, id: id) != nil else {
+            return false
+        }
+        presets = presetLibrary.load()
+        return true
+    }
+
+    /// Arme ou désarme le minuteur selon les programmations, puis évalue.
+    private func refreshScheduling() {
+        guard schedulesEnabled else { return }
+
+        let armed = presets.contains { $0.schedule?.isArmed == true }
+        if armed || scheduledRecording != nil {
+            if scheduleTimer == nil {
+                let timer = Timer(timeInterval: Self.scheduleCheckInterval, repeats: true) { [weak self] _ in
+                    Task { @MainActor in
+                        self?.evaluateSchedules()
+                    }
+                }
+                timer.tolerance = 1
+                RunLoop.main.add(timer, forMode: .common)
+                scheduleTimer = timer
+            }
+            if scheduleActivity == nil {
+                scheduleActivity = ProcessInfo.processInfo.beginActivity(
+                    options: [.userInitiatedAllowingIdleSystemSleep],
+                    reason: "Naada scheduled recordings"
+                )
+            }
+        } else {
+            scheduleTimer?.invalidate()
+            scheduleTimer = nil
+            if let scheduleActivity {
+                ProcessInfo.processInfo.endActivity(scheduleActivity)
+                self.scheduleActivity = nil
+            }
+        }
+
+        evaluateSchedules()
+    }
+
+    /// Un passage du planificateur : arrêt de la séance programmée échue,
+    /// puis démarrage de la séance due, s'il y en a une.
+    private func evaluateSchedules(at date: Date = Date()) {
+        guard schedulesEnabled else { return }
+
+        if let active = scheduledRecording {
+            if session.state.isRecording {
+                if date >= active.stopDate {
+                    stopRecording()
+                }
+            } else if !session.state.isBusy {
+                // Échec ou arrêt inattendu : plus rien à arrêter.
+                scheduledRecording = nil
+            }
+        }
+
+        let due = ScheduledRecordingPlanner.dueOccurrences(
+            presets: presets,
+            at: date,
+            isHandled: { [scheduleLog] id, occurrence in
+                scheduleLog.contains(presetID: id, occurrence: occurrence)
+            }
+        )
+
+        if let pending = pendingScheduledStart, !due.contains(pending) {
+            // Heure d'arrêt passée ou programmation retirée avant le départ.
+            clearPendingScheduledStart()
+        }
+
+        if session.state.isBusy {
+            // Une capture occupe déjà Naada : la séance qui commence pendant
+            // ce temps est sautée, jamais lancée après coup.
+            for item in due {
+                scheduleLog.record(presetID: item.presetID, occurrence: item.occurrence)
+            }
+            clearPendingScheduledStart()
+            refreshNextScheduledStart(after: date)
+            return
+        }
+
+        guard let target = pendingScheduledStart ?? due.first,
+              let preset = presets.first(where: { $0.id == target.presetID })
+        else {
+            refreshNextScheduledStart(after: date)
+            return
+        }
+
+        if pendingScheduledStart != target {
+            applyPreset(preset)
+            pendingScheduledStart = target
+        }
+
+        let decision = startDecision
+        startRecording(confirmsUnsavedOutput: false)
+
+        if session.state.isBusy {
+            scheduleLog.record(presetID: target.presetID, occurrence: target.occurrence)
+            pendingScheduledStart = nil
+            pendingScheduledMessage = nil
+            scheduledRecording = ActiveScheduledRecording(
+                presetID: preset.id,
+                presetName: preset.name,
+                stopDate: target.occurrence.end
+            )
+        } else if decision == .allowed {
+            // Les sources étaient là mais la capture n'a pas pu partir : le
+            // message d'erreur est déjà affiché, la séance n'est pas retentée
+            // en boucle.
+            scheduleLog.record(presetID: target.presetID, occurrence: target.occurrence)
+            pendingScheduledStart = nil
+            pendingScheduledMessage = nil
+        } else {
+            let message = Self.scheduledWaitingMessage(presetName: preset.name, decision: decision)
+            if pendingScheduledMessage != message {
+                pendingScheduledMessage = message
+                errorMessage = message
+            }
+        }
+
+        refreshNextScheduledStart(after: date)
+    }
+
+    private func clearPendingScheduledStart() {
+        pendingScheduledStart = nil
+        if let message = pendingScheduledMessage, errorMessage == message {
+            errorMessage = nil
+        }
+        pendingScheduledMessage = nil
+    }
+
+    private func refreshNextScheduledStart(after date: Date = Date()) {
+        guard let next = ScheduledRecordingPlanner.nextStart(presets: presets, after: date) else {
+            nextScheduledStart = nil
+            return
+        }
+        let upcoming = UpcomingScheduledRecording(
+            presetName: next.preset.name,
+            startDate: next.occurrence.start
+        )
+        if nextScheduledStart != upcoming {
+            nextScheduledStart = upcoming
+        }
+    }
+
+    private static func scheduledWaitingMessage(
+        presetName: String,
+        decision: CaptureStartDecision
+    ) -> String {
+        switch decision {
+        case let .applicationUnavailable(source):
+            return String(
+                format: NSLocalizedString(
+                    "Scheduled recording “%@” is waiting for “%@” to open. It will start automatically.",
+                    comment: "Scheduled start waiting for the source application"
+                ),
+                presetName,
+                source.name
+            )
+        case .microphoneUnavailable:
+            return String(
+                format: NSLocalizedString(
+                    "Scheduled recording “%@” is waiting for its microphone. It will start automatically.",
+                    comment: "Scheduled start waiting for the microphone"
+                ),
+                presetName
+            )
+        case .noSourceSelected, .allowed:
+            return String(
+                format: NSLocalizedString(
+                    "Scheduled recording “%@” cannot start: the preset has no source.",
+                    comment: "Scheduled start without source"
+                ),
+                presetName
+            )
+        }
+    }
+
+    /// - Parameter confirmsUnsavedOutput: faux pour un démarrage programmé.
+    ///   Personne n'est là pour répondre à l'alerte ; le fichier précédent
+    ///   reste alors sur disque, comme avec « Démarrer quand même ».
+    func startRecording(confirmsUnsavedOutput: Bool = true) {
         // Relit les deux listes juste avant de décider : une application
         // fermée ou un micro débranché depuis le dernier rafraîchissement ne
         // doit jamais laisser partir une capture.
@@ -507,8 +727,10 @@ final class RecorderViewModel: ObservableObject {
 
         // Avant d'oublier la capture précédente, demander quoi faire d'un
         // fichier du dossier de travail qui n'existe nulle part ailleurs.
-        guard confirmUnsavedTemporaryOutputBeforeStart() else {
-            return
+        if confirmsUnsavedOutput {
+            guard confirmUnsavedTemporaryOutputBeforeStart() else {
+                return
+            }
         }
 
         let folder: URL
@@ -737,6 +959,9 @@ final class RecorderViewModel: ObservableObject {
 
     func stopRecording() {
         guard session.state.isRecording, let engine else { return }
+
+        scheduledRecording = nil
+        refreshNextScheduledStart()
 
         // Remise à zéro immédiate : la jauge ne doit pas rester figée sur la
         // dernière mesure pendant la finalisation, ni après un arrêt en erreur.
@@ -1027,6 +1252,19 @@ final class RecorderViewModel: ObservableObject {
             }
             workspaceObservers.append(observer)
         }
+
+        // Au réveil du Mac, une séance tombée pendant la veille démarre sans
+        // attendre le prochain passage du minuteur.
+        let wakeObserver = center.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.evaluateSchedules()
+            }
+        }
+        workspaceObservers.append(wakeObserver)
     }
 
     private func startTicker() {
@@ -1223,4 +1461,17 @@ final class RecorderViewModel: ObservableObject {
         waitingForAudioTask?.cancel()
         waitingForAudioTask = nil
     }
+}
+
+/// Enregistrement en cours lancé par une programmation.
+struct ActiveScheduledRecording: Equatable {
+    var presetID: UUID
+    var presetName: String
+    var stopDate: Date
+}
+
+/// Prochain démarrage programmé, montré au repos.
+struct UpcomingScheduledRecording: Equatable {
+    var presetName: String
+    var startDate: Date
 }

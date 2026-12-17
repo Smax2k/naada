@@ -22,6 +22,9 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
     /// Vrai quand un élément Trousseau, au compte `preset-<id>`, porte l'URL
     /// de réception de ce preset. Jamais l'URL elle-même.
     public var hasAPIOutput: Bool
+    /// Démarrage et arrêt automatiques. Absent : aucun enregistrement ne part
+    /// seul pour ce preset.
+    public var schedule: RecordingSchedule?
 
     public init(
         id: UUID = UUID(),
@@ -31,7 +34,8 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
         title: String,
         folderPath: String? = nil,
         hasAPIOutput: Bool = false,
-        audioFormat: RecordingAudioFormat = .standardCapture
+        audioFormat: RecordingAudioFormat = .standardCapture,
+        schedule: RecordingSchedule? = nil
     ) {
         self.id = id
         self.name = name
@@ -41,6 +45,7 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
         self.folderPath = folderPath
         self.hasAPIOutput = hasAPIOutput
         self.audioFormat = audioFormat
+        self.schedule = schedule
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -52,6 +57,7 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
         case folderPath
         case hasAPIOutput
         case audioFormat
+        case schedule
     }
 
     /// Décodage tolérant : un preset écrit avant l'ajout du microphone, de la
@@ -68,6 +74,7 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
         self.folderPath = try container.decodeIfPresent(String.self, forKey: .folderPath)
         self.hasAPIOutput = try container.decodeIfPresent(Bool.self, forKey: .hasAPIOutput) ?? false
         self.audioFormat = (try? container.decode(RecordingAudioFormat.self, forKey: .audioFormat)) ?? .standardCapture
+        self.schedule = try? container.decodeIfPresent(RecordingSchedule.self, forKey: .schedule)
     }
 
     /// `hasAPIOutput` n'est écrit que lorsqu'il est vrai : un preset qui ne
@@ -87,6 +94,7 @@ public struct RecordingPreset: Identifiable, Hashable, Codable, Sendable {
         if hasAPIOutput {
             try container.encode(true, forKey: .hasAPIOutput)
         }
+        try container.encodeIfPresent(schedule, forKey: .schedule)
     }
 
     /// Les réglages visibles auxquels un preset s'applique.
@@ -233,6 +241,19 @@ public final class RecordingPresetStore {
         guard !trimmedName.isEmpty else { return nil }
 
         presets[index].name = trimmedName
+        persist(presets)
+        return presets[index]
+    }
+
+    /// Remplace uniquement la programmation du preset désigné.
+    @discardableResult
+    public func setSchedule(_ schedule: RecordingSchedule?, id: UUID) -> RecordingPreset? {
+        var presets = load()
+        guard let index = presets.firstIndex(where: { $0.id == id }) else {
+            return nil
+        }
+
+        presets[index].schedule = schedule
         persist(presets)
         return presets[index]
     }

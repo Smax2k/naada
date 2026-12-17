@@ -212,6 +212,12 @@ public final class RecordingPresetLibrary {
         presetStore.rename(id: id, to: name)
     }
 
+    /// Remplace la programmation du preset sans toucher à son élément Trousseau.
+    @discardableResult
+    public func setSchedule(_ schedule: RecordingSchedule?, id: UUID) -> RecordingPreset? {
+        presetStore.setSchedule(schedule, id: id)
+    }
+
     /// Supprime le preset et son élément Trousseau. Un échec de suppression
     /// du secret laisse le preset en place : aucun élément orphelin n'est
     /// créé, et l'utilisateur peut réessayer.

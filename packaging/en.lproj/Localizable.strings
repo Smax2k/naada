@@ -197,3 +197,22 @@
 "The recording was kept in the app's temporary folder: %@" = "The recording was kept in the app's temporary folder: %@";
 "The app's temporary output folder could not be created: %@" = "The app's temporary output folder could not be created: %@";
 "Without an output folder, the recording is written to a temporary file. If it was sent or copied, it is removed only when the next recording starts; otherwise it is kept. Save a copy… always lets you put it where you want. Before the next recording, an alert offers to save a copy, start anyway or cancel when the file was neither sent nor copied." = "Without an output folder, the recording is written to a temporary file. If it was sent or copied, it is removed only when the next recording starts; otherwise it is kept. Save a copy… always lets you put it where you want. Before the next recording, an alert offers to save a copy, start anyway or cancel when the file was neither sent nor copied.";
+
+/* Preset scheduling */
+"Schedule…" = "Schedule…";
+"Rename, schedule, update or delete this preset" = "Rename, schedule, update or delete this preset";
+"Schedule “%@”" = "Schedule “%@”";
+"Start and stop automatically" = "Start and stop automatically";
+"Start time" = "Start time";
+"Stop time" = "Stop time";
+"Remove" = "Remove";
+"Choose at least one day." = "Choose at least one day.";
+"Start and stop must differ." = "Start and stop must differ.";
+"Naada must stay open. At the start time the preset is applied and recording starts; it stops on its own at the stop time." = "Naada must stay open. At the start time the preset is applied and recording starts; it stops on its own at the stop time.";
+"It stops the next day." = "It stops the next day.";
+"Every day" = "Every day";
+"Scheduled recording: stops automatically at %@." = "Scheduled recording: stops automatically at %@.";
+"Next scheduled recording: “%@”, %@. Keep Naada open." = "Next scheduled recording: “%@”, %@. Keep Naada open.";
+"Scheduled recording “%@” is waiting for “%@” to open. It will start automatically." = "Scheduled recording “%@” is waiting for “%@” to open. It will start automatically.";
+"Scheduled recording “%@” is waiting for its microphone. It will start automatically." = "Scheduled recording “%@” is waiting for its microphone. It will start automatically.";
+"Scheduled recording “%@” cannot start: the preset has no source." = "Scheduled recording “%@” cannot start: the preset has no source.";
