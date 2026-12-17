@@ -295,3 +295,21 @@ Consentement : Jonathan a demandé la release 1.1.0 avec notarisation. Profil
 - `TCC` et la capture audio : hors périmètre, inchangés.
 - `/Applications/Naada.app` n'a pas été remplacé : c'est le même code sans ticket
   agrafé, ce qui ne gêne pas un lancement local (aucune quarantaine).
+
+## Journal d'exécution — 2026-12-17, version 1.2.0
+
+Consentement : Jonathan a demandé de signer et publier correctement la version
+sur GitHub, comme les précédentes (notarisation comprise). Profil `asc` `jbahu`,
+équipe `BG55CF653X`. Version `1.2.0` (build `3`, presets programmés), commit
+`35a2cbb` ; 201 tests et `scripts/check.sh` réussis avant construction. Aucun
+secret lu ni affiché.
+
+| Étape | Résultat |
+|---|---|
+| Bundle signé | runtime durci, horodatage 2026-12-17 20:27:51, CDHash `f3e9cda719c6679f7e62b21c323673ca890e18a4` |
+| Archive envoyée | `Naada.zip`, SHA-256 `40fc19aa055cc4494277795c7a234ee528343cc2cc44ce2903e49df77ddd65af` |
+| Notarisation de l'app | `Accepted`, id `a2091c5c-2e2e-4bc4-92a5-fe7f73519808` ; agrafage `stapled: true`, `validated: true`, CDHash inchangé ; `spctl` `accepted`, `Notarized Developer ID` |
+| DMG signé envoyé | SHA-256 avant agrafage `aa661098a73732c82d70752cf645ab0ddf7685c582317261356c4191cc339d1e` |
+| Notarisation du DMG | `Accepted`, id `c56d9657-8823-4d21-b52b-42e6810cf00a` ; agrafage (avertissement attendu) puis `validate` OK ; `spctl` `accepted`, `Notarized Developer ID` |
+| DMG publié | SHA-256 `82a1b7b0c65055da84778ac65b7083577d076b9027b1ea11f8ae8b49a009d8a3`, 6 191 391 octets |
+| Installation locale | `/Applications/Naada.app` remplacé par le bundle agrafé : `diff -rq` vide, signature et ticket valides |
